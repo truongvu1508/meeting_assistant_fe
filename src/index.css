@@ -1,0 +1,10 @@
+@import "tailwindcss";
+@config "../tailwind.config.js";
+
+@theme {
+  --font-roboto: "Roboto", sans-serif;
+}
+
+:root {
+  font-family: var(--font-roboto);
+}
