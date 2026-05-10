@@ -1,0 +1,40 @@
+.custom-steps .ant-steps-item-title,
+.ant-steps-item-title {
+  font-weight: 900 !important;
+  color: #1e293b !important;
+}
+
+.custom-steps .ant-steps-item-title {
+  font-size: 13px !important;
+}
+
+.custom-select .ant-select-selector {
+  border-radius: 12px !important;
+  height: 48px !important;
+  display: flex !important;
+  align-items: center !important;
+  border-color: #e2e8f0 !important;
+}
+
+.mapping-page .custom-select .ant-select-selector {
+  height: 44px !important;
+}
+
+.custom-select-multi .ant-select-selector {
+  border-radius: 12px !important;
+  padding: 4px 8px !important;
+  border-color: #e2e8f0 !important;
+}
+
+.ant-modal-content {
+  border-radius: 24px !important;
+}
+
+.ant-card {
+  overflow: hidden;
+}
+
+.custom-select-small .ant-select-selector {
+  border-radius: 8px !important;
+  font-size: 11px !important;
+}

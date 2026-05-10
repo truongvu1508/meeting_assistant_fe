@@ -24,7 +24,7 @@ import Settings from "../pages/Settings/Settings";
 import MeetingsList from "../pages/Meetings/MeetingsList";
 import NewMeeting from "../pages/Meetings/NewMeeting";
 import Processing from "../pages/Meetings/Processing";
-import ReviewTranscript from "../pages/Meetings/ReviewTranscript";
+import TranscriptMapping from "../pages/Meetings/TranscriptMapping";
 import ReviewAI from "../pages/Meetings/ReviewAI";
 import SyncResults from "../pages/Meetings/SyncResults";
 import MeetingDetail from "../pages/Meetings/MeetingDetail";
@@ -72,7 +72,7 @@ const AppRoutes = () => {
           <Route path="new" element={<NewMeeting />} />
           <Route path=":id" element={<MeetingDetail />} />
           <Route path=":id/processing" element={<Processing />} />
-          <Route path=":id/review-transcript" element={<ReviewTranscript />} />
+          <Route path=":id/transcript" element={<TranscriptMapping />} />
           <Route path=":id/review-ai" element={<ReviewAI />} />
           <Route path=":id/sync-results" element={<SyncResults />} />
         </Route>
