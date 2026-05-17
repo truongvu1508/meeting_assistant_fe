@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
+import { getMembersAPI } from "../../api/member";
+import { createMeetingAPI } from "../../api/meeting";
 import {
   ArrowLeftOutlined,
   CloudUploadOutlined,
@@ -17,7 +20,6 @@ import {
   InfoCircleOutlined,
 } from "@ant-design/icons";
 import {
-  Steps,
   Input,
   DatePicker,
   TimePicker,
@@ -30,7 +32,10 @@ import {
   Divider,
   Space,
   Typography,
+  message,
 } from "antd";
+import dayjs from "dayjs";
+import MeetingSteps from "../../components/MeetingSteps";
 import "./Meetings.css";
 
 const { Option } = Select;
@@ -43,43 +48,42 @@ const NewMeeting = () => {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
 
-  // Form State
+  const { user } = useSelector((state) => state.auth);
+  const [participants, setParticipants] = useState([]);
+
   const [meetingData, setMeetingData] = useState({
     title: "",
     date: null,
     time: null,
-    language_code: "vi",
+    language_code: "vi", // Mac dinh la tieng Viet
     participant_user_ids: [],
-    company_id: "789e4567-e89b-12d3-a456-426614174000",
+    company_id: user?.company_id || "",
     trello_board_id: null,
     trello_board_name: "",
     trello_list_id: null,
   });
 
-  // mock call API /me
-  const [userProfile, setUserProfile] = useState({
-    fullName: "Nguyễn Trường Vũ",
-    companyName: "BHTV AI",
-    hasTrelloLinked: true,
-  });
+  // Tu dong dien company_id khi thong tin user trong Redux da tai xong
+  useEffect(() => {
+    if (user?.company_id) {
+      setMeetingData((prev) => ({ ...prev, company_id: user.company_id }));
+    }
+  }, [user]);
 
-  const mockParticipants = [
-    {
-      id: "1",
-      name: "Nguyễn Trường Vũ",
-      avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Felix",
-    },
-    {
-      id: "2",
-      name: "Trần Minh Tâm",
-      avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Anya",
-    },
-    {
-      id: "3",
-      name: "Lê Hoàng Nam",
-      avatar: "https://api.dicebear.com/7.x/avataaars/svg?seed=Erik",
-    },
-  ];
+  // call member api
+  useEffect(() => {
+    const fetchMembers = async () => {
+      try {
+        const res = await getMembersAPI();
+        if (Array.isArray(res)) {
+          setParticipants(res);
+        }
+      } catch (error) {
+        console.error("Failed to load members:", error);
+      }
+    };
+    fetchMembers();
+  }, []);
 
   const mockTrelloBoards = [
     { id: "b1", name: "Dự án Phát triển App" },
@@ -97,37 +101,86 @@ const NewMeeting = () => {
     ],
   };
 
-  // Mock upload logic
   const handleUpload = ({ file, onSuccess }) => {
-    setIsUploading(true);
-    setUploadProgress(0);
-
-    const interval = setInterval(() => {
-      setUploadProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(interval);
-          setIsUploading(false);
-          onSuccess("ok");
-          return 100;
-        }
-        return prev + 5;
-      });
-    }, 150);
+    setTimeout(() => {
+      onSuccess("ok");
+    }, 0);
   };
 
+  // chi cho phep chon 1 file
   const onFileChange = (info) => {
-    setFileList(info.fileList);
+    setFileList(info.fileList.slice(-1));
   };
 
+  // Xoa file da chon va reset cac trang thai upload
   const removeFile = () => {
     setFileList([]);
     setUploadProgress(0);
     setIsUploading(false);
   };
 
-  const handleProceed = () => {
-    if (fileList.length > 0 && meetingData.title) {
-      navigate("/meetings/demo-123/processing");
+  // Xu ly gui thong tin va file cuoc hop len server
+  const handleProceed = async () => {
+    if (!fileList.length || !meetingData.title || !meetingData.company_id) {
+      message.error("Vui lòng điền tiêu đề và chọn file cuộc họp!");
+      return;
+    }
+
+    setIsUploading(true);
+    setUploadProgress(0);
+
+    const formData = new FormData();
+    formData.append("title", meetingData.title);
+    formData.append("company_id", meetingData.company_id);
+    formData.append("language_code", meetingData.language_code);
+
+    // convert mang ID member thanh chuoi JSON
+    formData.append(
+      "participant_user_ids",
+      JSON.stringify(meetingData.participant_user_ids),
+    );
+
+    // Gop date va time lai thanh dinh dang ISO 8601 UTC
+    if (meetingData.date && meetingData.time) {
+      const dateStr = meetingData.date.format("YYYY-MM-DD");
+      const timeStr = meetingData.time.format("HH:mm:ss");
+      const scheduledAt = `${dateStr}T${timeStr}Z`;
+      formData.append("scheduled_at", scheduledAt);
+    }
+
+    // Them cac truong lien ket Trello neu co
+    if (meetingData.trello_board_id)
+      formData.append("trello_board_id", meetingData.trello_board_id);
+    if (meetingData.trello_board_name)
+      formData.append("trello_board_name", meetingData.trello_board_name);
+    if (meetingData.trello_list_id)
+      formData.append("trello_list_id", meetingData.trello_list_id);
+
+    formData.append("file", fileList[0].originFileObj);
+
+    try {
+      const res = await createMeetingAPI(formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+        onUploadProgress: (progressEvent) => {
+          const percentCompleted = Math.round(
+            (progressEvent.loaded * 100) / progressEvent.total,
+          );
+          // Giu lai o muc 95% de cho phan hoi tu server, sau do moi set len 100% o khoi try
+          setUploadProgress(percentCompleted > 95 ? 95 : percentCompleted);
+        },
+      });
+
+      setUploadProgress(100);
+      message.success("Tải lên cuộc họp thành công!");
+
+      navigate(`/meetings/${res.id}/transcript`);
+    } catch (error) {
+      console.error("Upload failed", error);
+      message.error("Có lỗi xảy ra khi tải lên!");
+      setIsUploading(false);
+      setUploadProgress(0);
     }
   };
 
@@ -167,16 +220,7 @@ const NewMeeting = () => {
 
       {/* Steps */}
       <div className="max-w-4xl mx-auto mb-12 mt-4 px-4">
-        <Steps
-          current={0}
-          items={[
-            { title: "Upload & Info", content: "Details" },
-            { title: "AI Processing", content: "Analysis" },
-            { title: "Speaker Mapping", content: "Identity" },
-            { title: "Review AI", content: "Insights" },
-          ]}
-          className="custom-steps"
-        />
+        <MeetingSteps current={0} loadingStep={isUploading ? 1 : null} />
       </div>
 
       <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -208,7 +252,13 @@ const NewMeeting = () => {
                   <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-2">
                     Date
                   </label>
-                  <DatePicker className="w-full h-12 rounded-xl border-slate-200" />
+                  <DatePicker
+                    className="w-full h-12 rounded-xl border-slate-200"
+                    value={meetingData.date}
+                    onChange={(val) =>
+                      setMeetingData({ ...meetingData, date: val })
+                    }
+                  />
                 </div>
                 <div>
                   <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-2">
@@ -217,6 +267,10 @@ const NewMeeting = () => {
                   <TimePicker
                     className="w-full h-12 rounded-xl border-slate-200"
                     format="HH:mm"
+                    value={meetingData.time}
+                    onChange={(val) =>
+                      setMeetingData({ ...meetingData, time: val })
+                    }
                   />
                 </div>
               </div>
@@ -263,11 +317,14 @@ const NewMeeting = () => {
                     })
                   }
                 >
-                  {mockParticipants.map((p) => (
-                    <Option key={p.id} value={p.id}>
+                  {participants.map((p) => (
+                    <Option key={p.account_id} value={p.account_id}>
                       <Space>
-                        <Avatar size="small" src={p.avatar} />
-                        {p.name}
+                        <Avatar
+                          size="small"
+                          src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${p.account_id}`}
+                        />
+                        {p.full_name || p.account_id}
                       </Space>
                     </Option>
                   ))}
@@ -445,11 +502,12 @@ const NewMeeting = () => {
           </Button>
           <Button
             type="primary"
-            // disabled={!fileList.length || isUploading || !meetingData.title}
-            onClick={() => navigate("/meetings/demo-123/processing")}
+            disabled={!fileList.length || isUploading || !meetingData.title}
+            loading={isUploading}
+            onClick={handleProceed}
             className="flex-1 sm:flex-none h-14 px-10 rounded-2xl bg-[#1F108E] border-none shadow-xl shadow-indigo-100 font-bold flex items-center justify-center gap-2"
           >
-            Proceed to Analysis <ArrowRightOutlined />
+            Proceed to Analysis {!isUploading && <ArrowRightOutlined />}
           </Button>
         </div>
       </div>

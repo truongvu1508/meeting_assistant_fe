@@ -1,9 +1,14 @@
 import { createSlice } from '@reduxjs/toolkit';
 
+const storedToken =
+  (typeof window !== "undefined" && window.localStorage.getItem("access_token")) ||
+  (typeof window !== "undefined" && window.sessionStorage.getItem("access_token")) ||
+  null;
+
 const initialState = {
-  isAuthenticated: false,
+  isAuthenticated: !!storedToken,
   user: null,
-  token: localStorage.getItem('access_token') || null,
+  token: storedToken,
 };
 
 const authSlice = createSlice({
@@ -21,6 +26,7 @@ const authSlice = createSlice({
       state.user = null;
       state.token = null;
       localStorage.removeItem('access_token');
+      sessionStorage.removeItem('access_token');
     },
     setUser: (state, action) => {
       state.user = action.payload;

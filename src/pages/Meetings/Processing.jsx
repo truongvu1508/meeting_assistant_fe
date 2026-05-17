@@ -9,6 +9,7 @@ import {
   ArrowLeftOutlined,
 } from "@ant-design/icons";
 import { Steps, Spin, Typography, Card, Button } from "antd";
+import MeetingSteps from "../../components/MeetingSteps";
 import "./Meetings.css";
 
 const { Title, Text } = Typography;
@@ -18,19 +19,52 @@ const Processing = () => {
   const navigate = useNavigate();
   const [currentStep, setCurrentStep] = useState(0);
 
-  // mock call AI Analysis API
   useEffect(() => {
-    const timers = [
-      setTimeout(() => setCurrentStep(1), 3000), // Sau 3s chuyển sang Bước 2
-      setTimeout(() => setCurrentStep(2), 7000), // Sau 7s chuyển sang Bước 3
-      setTimeout(() => {
-        setCurrentStep(3);
-        // Sau khi xong hết thì tự động chuyển sang trang Review AI
-        setTimeout(() => navigate(`/meetings/${id}/transcript`), 1500);
-      }, 10000),
-    ];
+    let timer;
+    let isMounted = true;
 
-    return () => timers.forEach((t) => clearTimeout(t));
+    const checkStatus = async () => {
+      if (!isMounted) return;
+      try {
+        const { fetchMeetingDetailAPI } = await import("../../api/meeting");
+        const res = await fetchMeetingDetailAPI(id);
+        const status = res.status?.toUpperCase() || "";
+
+        if (status === "COMPLETED") {
+          setCurrentStep(3);
+          setTimeout(() => {
+            if (isMounted) navigate(`/meetings/${id}/review-ai`);
+          }, 1500);
+          return;
+        } else if (status === "FAILED") {
+          setCurrentStep(3);
+          return;
+        } else if (status === "ANALYZING") {
+          setCurrentStep(2); // Transcription complete, transitioning to Speaker Mapping
+          setTimeout(() => {
+            if (isMounted) navigate(`/meetings/${id}/transcript`);
+          }, 1500);
+          return;
+        } else if (status === "PROCESSING" || status === "TRANSCRIBING") {
+          setCurrentStep(1);
+        } else {
+          // UPLOADED
+          setCurrentStep(0);
+        }
+
+        timer = setTimeout(checkStatus, 3000);
+      } catch (error) {
+        console.error("Failed to check status", error);
+        timer = setTimeout(checkStatus, 3000);
+      }
+    };
+
+    checkStatus();
+
+    return () => {
+      isMounted = false;
+      clearTimeout(timer);
+    };
   }, [id, navigate]);
 
   const processingSteps = [
@@ -84,16 +118,7 @@ const Processing = () => {
       </div>
       {/* Steps */}
       <div className="max-w-4xl mx-auto mb-12">
-        <Steps
-          current={1}
-          items={[
-            { title: "Upload & Info", content: "Details" },
-            { title: "AI Processing", content: "Analysis" },
-            { title: "Speaker Mapping", content: "Identity" },
-            { title: "Review AI", content: "Insights" },
-          ]}
-          className="custom-steps"
-        />
+        <MeetingSteps current={1} loadingStep={1} />
       </div>
 
       <div className="flex flex-col items-center justify-center py-10">
