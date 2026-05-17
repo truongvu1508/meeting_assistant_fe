@@ -1,4 +1,3 @@
-import React from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 
@@ -28,13 +27,27 @@ import ReviewTranscript from "../pages/Meetings/ReviewTranscript";
 import ReviewAI from "../pages/Meetings/ReviewAI";
 import SyncResults from "../pages/Meetings/SyncResults";
 import MeetingDetail from "../pages/Meetings/MeetingDetail";
+import TrelloCallback from "../pages/Trellos/TrelloCallback";
+import GoogleCallback from "../pages/Trellos/GoogleCallback";
 
 // Higher Order Component for Protected Routes
 const ProtectedRoute = ({ children }) => {
-  const { isAuthenticated } = useSelector((state) => state.auth);
-  if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
-  }
+  const { isAuthenticated, user } = useSelector((state) => state.auth);
+
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+
+  if (!user?.is_onboarded && location.pathname !== "/onboarding")
+    return <Navigate to="/onboarding" replace />;
+
+  return children;
+};
+
+const OnboardingRoute = ({ children }) => {
+  const { isAuthenticated, user } = useSelector((state) => state.auth);
+
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (user?.is_onboarded) return <Navigate to="/dashboard" replace />; // ← đã onboard thì ra dashboard
+
   return children;
 };
 
@@ -49,9 +62,9 @@ const AppRoutes = () => {
       <Route
         path="/onboarding"
         element={
-          <ProtectedRoute>
+          <OnboardingRoute>
             <Onboarding />
-          </ProtectedRoute>
+          </OnboardingRoute>
         }
       />
 
@@ -87,6 +100,9 @@ const AppRoutes = () => {
         {/* Settings */}
         <Route path="settings" element={<Settings />} />
       </Route>
+
+      <Route path="/trello/callback" element={<TrelloCallback />} />
+      <Route path="/google/callback" element={<GoogleCallback />} />
 
       {/* 404 Route */}
       <Route path="*" element={<Navigate to="/" replace />} />
