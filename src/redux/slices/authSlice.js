@@ -1,13 +1,21 @@
 import { createSlice } from '@reduxjs/toolkit';
 
-const token = localStorage.getItem('access_token');
-const user = localStorage.getItem('user');
+const storedToken =
+  (typeof window !== "undefined" &&
+    (localStorage.getItem("access_token") ||
+     sessionStorage.getItem("access_token"))) ||
+  null;
+
+const storedUser =
+  typeof window !== "undefined" && localStorage.getItem("user")
+    ? JSON.parse(localStorage.getItem("user"))
+    : null;
 
 const initialState = {
-  isAuthenticated: !!token,
-  user: user ? JSON.parse(user) : null,
-  token: token || null,
-  companyId: null, 
+  isAuthenticated: !!storedToken,
+  user: storedUser,       
+  token: storedToken,     
+  companyId: null,        
 };
 
 const authSlice = createSlice({
@@ -18,7 +26,6 @@ const authSlice = createSlice({
       state.isAuthenticated = true;
       state.user = action.payload.user;
       state.token = action.payload.token;
-
       localStorage.setItem('access_token', action.payload.token);
       localStorage.setItem('user', JSON.stringify(action.payload.user));
     },
@@ -28,6 +35,8 @@ const authSlice = createSlice({
       state.token = null;
       localStorage.removeItem('access_token');
       localStorage.removeItem('user');
+      sessionStorage.removeItem('access_token');
+      sessionStorage.removeItem('user');
     },
     setUser: (state, action) => {
       state.user = action.payload;
@@ -35,7 +44,7 @@ const authSlice = createSlice({
     },
     setCompanyID: (state, action) => {
       state.companyId = action.payload;
-    }
+    },
   },
 });
 

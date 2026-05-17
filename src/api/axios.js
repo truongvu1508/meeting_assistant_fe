@@ -10,15 +10,14 @@ const SERVICES = {
 
 // ─── Factory ──────────────────────────────────────────────────────────────────
 const createInstance = (baseURL) => {
-  const instance = axios.create({
-    baseURL,
-    timeout: 10000,
-  });
+  const instance = axios.create({ baseURL, timeout: 10000 });
 
-  // Request: gắn token
+  // Request: gắn token (giữ HEAD, bổ sung fallback sessionStorage từ c043c65)
   instance.interceptors.request.use(
     (config) => {
-      const token = localStorage.getItem("access_token");
+      const token =
+        localStorage.getItem("access_token") ||
+        sessionStorage.getItem("access_token");
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
       }
@@ -29,8 +28,7 @@ const createInstance = (baseURL) => {
 
   // Response
   instance.interceptors.response.use(
-    (response) => response.data,
-
+    (response) => response.data, // ← giữ từ HEAD
     async (error) => {
       const original = error.config;
 

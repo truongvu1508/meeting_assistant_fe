@@ -15,3 +15,7 @@ export const getAccountAPI = () => {
 export const updateOnboardingAPI = (userId, isOnboarded) => {
   return axios.put(`/users/${userId}`, { is_onboarded: isOnboarded });
 };
+
+export const getMeAPI = () => {
+  return axios.get("/users/me");
+};

@@ -1,8 +1,9 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { Outlet, useNavigate, useLocation, Link } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import { logout } from "../redux/slices/authSlice";
-import { Button, Input, Badge, Avatar, Dropdown } from "antd";
+import { logout, setUser } from "../redux/slices/authSlice";
+import { getMeAPI } from "../api/auth";
+import { Button, Input, Badge, Avatar, Dropdown, Spin } from "antd";
 import {
   AudioOutlined,
   VideoCameraOutlined,
@@ -15,6 +16,7 @@ import {
   HistoryOutlined,
   UserOutlined,
   DashboardOutlined,
+  LoadingOutlined,
 } from "@ant-design/icons";
 
 const MainLayout = () => {
@@ -22,6 +24,38 @@ const MainLayout = () => {
   const location = useLocation();
   const dispatch = useDispatch();
   const { user } = useSelector((state) => state.auth);
+  const [initializing, setInitializing] = useState(true);
+  const initializedRef = React.useRef(false);
+
+  useEffect(() => {
+    const initUser = async () => {
+      if (initializedRef.current) return;
+      initializedRef.current = true;
+
+      try {
+        const res = await getMeAPI();
+        if (res && res.id) {
+          dispatch(setUser(res));
+        } else {
+          navigate("/login");
+        }
+      } catch (error) {
+        console.error("Failed to initialize user session:", error);
+        if (error.status === 401 || error.status === 404) {
+          dispatch(logout());
+          navigate("/login");
+        }
+      } finally {
+        setInitializing(false);
+      }
+    };
+
+    if (!user || !user.company_id) {
+      initUser();
+    } else {
+      setInitializing(false);
+    }
+  }, [dispatch, navigate, user]);
 
   const handleLogout = () => {
     dispatch(logout());
@@ -48,6 +82,20 @@ const MainLayout = () => {
       onClick: handleLogout,
     },
   ];
+
+  if (initializing) {
+    return (
+      <div className="h-screen w-full flex flex-col items-center justify-center bg-[#f8f9ff]">
+        <Spin
+          indicator={<LoadingOutlined style={{ fontSize: 48 }} spin />}
+          className="text-indigo-600 mb-4"
+        />
+        <p className="text-slate-400 font-bold animate-pulse">
+          Initializing Secure Session...
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#f8f9ff]">
@@ -151,7 +199,7 @@ const MainLayout = () => {
               <div className="flex items-center gap-3 cursor-pointer group">
                 <div className="text-right hidden sm:block">
                   <p className="text-sm font-bold text-indigo-950 leading-none mb-1">
-                    Acme Corp
+                    {user?.company_name || "Organization"}
                   </p>
                   <p className="text-[11px] text-slate-500 font-medium">
                     Premium Plan
@@ -159,7 +207,7 @@ const MainLayout = () => {
                 </div>
                 <Avatar
                   size={40}
-                  src="https://lh3.googleusercontent.com/aida-public/AB6AXuDOXvZb9Cisxa93y47Z-mC0m1u17h7p5Gf6dYRCs_6ax2tBRXjYxZVo0y5Xts1xnB915fwmxYH71My6twiGNsGyVz2Is1P_uVJt6PJ5WmHACs5d2qdX9MZ3aZHm7njjmvgB7vu2IM3U7mDt6zC75hN4qx9AB2kmgWh5Hhy_CQ14Q_eiAP_G-nyOf7ja0U6Xq8sj2ldxgg0Q77DNHJU39-ECSF_NKDhjGCoLBGUU3AEKFUIU8F4U0pR10F3FMqguMZrgehNzsAuRqyI"
+                  src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.full_name || user?.email}`}
                   className="border-2 border-white shadow-sm group-hover:border-indigo-200 transition-all"
                 />
               </div>
