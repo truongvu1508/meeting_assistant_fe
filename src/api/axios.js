@@ -20,16 +20,13 @@ instance.interceptors.request.use(
 // Them interceptor de gan token vao header
 instance.interceptors.request.use(
   function (config) {
-    // Kiem tra neu co access token trong localStorage
-    if (
-      typeof window !== "undefined" &&
-      window &&
-      window.localStorage &&
-      window.localStorage.getItem("access_token")
-    ) {
-      // Gan token vao Authorization header
-      config.headers.Authorization =
-        "Bearer " + window.localStorage.getItem("access_token");
+    if (typeof window !== "undefined" && window) {
+      const token =
+        window.localStorage.getItem("access_token") ||
+        window.sessionStorage.getItem("access_token");
+      if (token) {
+        config.headers.Authorization = "Bearer " + token;
+      }
     }
     return config;
   },
