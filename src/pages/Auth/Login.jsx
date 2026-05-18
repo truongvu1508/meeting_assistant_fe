@@ -180,6 +180,9 @@ const Login = () => {
         sessionStorage.setItem("access_token", data.access_token);
       }
 
+      console.log(data);
+      
+
       // lưu redux
       dispatch(
         loginSuccess({
@@ -195,7 +198,7 @@ const Login = () => {
         // 404 = chưa có company → bình thường, không cần xử lý
       }
 
-      navigate(data.user.is_onboarded ? "/dashboard" : "/onboarding");
+      navigate(data.user.is_onboarded ? "/" : "/onboarding");
     } catch (err) {
       console.error(err);
 
@@ -386,10 +389,10 @@ const Login = () => {
           </div>
 
           {/* Sign up */}
-          <p className="text-center text-sm text-[#464553] mb-5">
+          <p className="text-center text-sm text-[#464553] mb-5 cursor-pointer">
             New to MeetingAI?{" "}
             <a
-              href="#"
+              onClick={() => navigate("/register")}
               className="text-[#1f108e] font-semibold hover:underline"
             >
               Create an account

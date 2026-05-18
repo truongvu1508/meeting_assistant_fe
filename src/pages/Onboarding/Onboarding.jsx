@@ -221,7 +221,7 @@ const Onboarding = () => {
     await updateOnboardingAPI(user.id, true);
     clearSession(); // ← xóa session khi hoàn tất
     dispatch(setUser({ ...user, is_onboarded: true }));
-    navigate("/dashboard");
+    navigate("/");
   };
 
   const handleNext = async () => {

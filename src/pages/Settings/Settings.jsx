@@ -296,17 +296,23 @@ const TrelloIntegrationTab = ({ companyId }) => {
   const [boards, setBoards]         = useState([]);
   const [boardsLoading, setBoardsLoading] = useState(false);
 
-  const fetchBoards = async () => {
-    if (!companyId) return;
-    setBoardsLoading(true);
-    try {
-      const res = await getCompanyTrelloBoardsAPI(companyId);
-      const list = res.data ?? res ?? [];
-      setBoards(list);
-      if (list.length > 0) setConnected(true);
-    } catch { setBoards([]); }
-    finally { setBoardsLoading(false); }
-  };
+const fetchBoards = async () => {
+  if (!companyId) return;
+
+  setBoardsLoading(true);
+  try {
+    const res = await getCompanyTrelloBoardsAPI(companyId);
+    const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+
+    setBoards(list);
+    setConnected(list.length > 0);
+  } catch {
+    setBoards([]);
+    setConnected(false);
+  } finally {
+    setBoardsLoading(false);
+  }
+};
 
   // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
   useEffect(() => { fetchBoards(); }, [companyId]);

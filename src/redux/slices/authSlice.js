@@ -39,8 +39,12 @@ const authSlice = createSlice({
       sessionStorage.removeItem('user');
     },
     setUser: (state, action) => {
-      state.user = action.payload;
+      state.user = {
+        ...(state.user || {}),
+        ...action.payload,
+      };
       state.isAuthenticated = true;
+      localStorage.setItem('user', JSON.stringify(state.user));
     },
     setCompanyID: (state, action) => {
       state.companyId = action.payload;

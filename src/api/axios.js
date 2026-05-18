@@ -1,64 +1,55 @@
 import axios from "axios";
 
-// ─── Service URLs ─────────────────────────────────────────────────────────────
-const SERVICES = {
-  auth:    import.meta.env.VITE_AUTH_SERVICE_URL,
-  meeting: import.meta.env.VITE_MEETING_SERVICE_URL,
-  company: import.meta.env.VITE_COMPANY_SERVICE_URL,
-  trello:  import.meta.env.VITE_TRELLO_SERVICE_URL,
-};
+const URL_BACKEND = import.meta.env.VITE_URL_BACKEND;
 
-// ─── Factory ──────────────────────────────────────────────────────────────────
-const createInstance = (baseURL) => {
-  const instance = axios.create({ baseURL, timeout: 10000 });
+// Tao instance axios voi base URL
+const instance = axios.create({ baseURL: URL_BACKEND });
 
-  // Request: gắn token (giữ HEAD, bổ sung fallback sessionStorage từ c043c65)
-  instance.interceptors.request.use(
-    (config) => {
+// Them request interceptor
+instance.interceptors.request.use(
+  function (config) {
+    // Xu ly truoc khi gui request
+    return config;
+  },
+  function (error) {
+    // Xu ly khi co loi request
+    return Promise.reject(error);
+  },
+);
+
+// Them interceptor de gan token vao header
+instance.interceptors.request.use(
+  function (config) {
+    if (typeof window !== "undefined" && window) {
       const token =
-        localStorage.getItem("access_token") ||
-        sessionStorage.getItem("access_token");
+        window.localStorage.getItem("access_token") ||
+        window.sessionStorage.getItem("access_token");
       if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
+        config.headers.Authorization = "Bearer " + token;
       }
-      return config;
-    },
-    (error) => Promise.reject(error),
-  );
+    }
+    return config;
+  },
+  function (error) {
+    return Promise.reject(error);
+  },
+);
 
-  // Response
-  instance.interceptors.response.use(
-    (response) => response.data, // ← giữ từ HEAD
-    async (error) => {
-      const original = error.config;
+// Response interceptor
+instance.interceptors.response.use(
+  // Xu ly khi response thanh cong (status code 2xx)
+  function (response) {
+    // Tra ve data tu response
+    return response.data;
+  },
+  // Xu ly khi response loi (status code khac 2xx)
+  function (error) {
+    // Neu co error response thi tra ve data cua no
+    if (error.response && error.response.data) {
+      return error.response.data;
+    }
+    return Promise.reject(error);
+  },
+);
 
-      // Token hết hạn → thử refresh
-      if (error.response?.status === 401 && !original._retry) {
-        original._retry = true;
-        try {
-          const refreshToken = localStorage.getItem("refresh_token");
-          const { data } = await axios.post(
-            `${SERVICES.auth}/auth/refresh`,
-            { refreshToken },
-          );
-          localStorage.setItem("access_token", data.access_token);
-          original.headers.Authorization = `Bearer ${data.access_token}`;
-          return instance(original);
-        } catch {
-          localStorage.clear();
-          window.location.href = "/login";
-          return Promise.reject(error);
-        }
-      }
-
-      return Promise.reject(error.response?.data ?? error);
-    },
-  );
-
-  return instance;
-};
-
-export const authInstance    = createInstance(SERVICES.auth);
-export const meetingInstance = createInstance(SERVICES.meeting);
-export const trelloInstance  = createInstance(SERVICES.trello);
-export const companyInstance = createInstance(SERVICES.company);
+export default instance;

@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
 
 // Layouts
@@ -33,6 +33,7 @@ import GoogleCallback from "../pages/Trellos/GoogleCallback";
 // Higher Order Component for Protected Routes
 const ProtectedRoute = ({ children }) => {
   const { isAuthenticated, user } = useSelector((state) => state.auth);
+  const location = useLocation();
 
   if (!isAuthenticated) return <Navigate to="/login" replace />;
 
@@ -46,7 +47,7 @@ const OnboardingRoute = ({ children }) => {
   const { isAuthenticated, user } = useSelector((state) => state.auth);
 
   if (!isAuthenticated) return <Navigate to="/login" replace />;
-  if (user?.is_onboarded) return <Navigate to="/dashboard" replace />; // ← đã onboard thì ra dashboard
+  if (user?.is_onboarded) return <Navigate to="/" replace />; // da onboard thi ra dashboard
 
   return children;
 };

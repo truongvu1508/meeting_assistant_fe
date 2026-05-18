@@ -1,10 +1,10 @@
-import { authInstance as axios } from "./axios";
+import axios from "./axios";
 
 export const loginAPI = (email, password) => {
   return axios.post("/auth/login", { email, password });
 };
 
-export const registerAPI = ( email, password, full_name) => {
+export const registerAPI = (email, password, full_name) => {
   return axios.post("/users/register", { email, password, full_name });
 };
 

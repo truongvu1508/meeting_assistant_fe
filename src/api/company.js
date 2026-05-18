@@ -1,4 +1,4 @@
-import { companyInstance as axios } from "./axios";
+import axios from "./axios";
 
 export const fetchCompanyInfoAPI = (companyId) => {
   return axios.get(`/companies/${companyId}`);
