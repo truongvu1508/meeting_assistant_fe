@@ -6,9 +6,11 @@ import {
   EyeOutlined,
   EyeInvisibleOutlined,
   ArrowRightOutlined,
-  BankOutlined,
+  UserOutlined,
   SafetyOutlined,
 } from '@ant-design/icons';
+import { message } from 'antd';
+import { registerAPI } from '../../api/auth'
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
@@ -158,7 +160,7 @@ const Register = () => {
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
-    companyName: '',
+    fullName: '',       // ← đổi từ companyName
     email: '',
     password: '',
     confirmPassword: '',
@@ -173,7 +175,7 @@ const Register = () => {
 
   const validate = () => {
     const errs = {};
-    if (!form.companyName.trim()) errs.companyName = 'Company name is required.';
+    if (!form.fullName.trim()) errs.fullName = 'Full name is required.';
     if (!form.email.trim()) errs.email = 'Email is required.';
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errs.email = 'Enter a valid email address.';
     if (!form.password) errs.password = 'Password is required.';
@@ -189,9 +191,17 @@ const Register = () => {
     if (Object.keys(errs).length) { setErrors(errs); return; }
     setErrors({});
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 700));
-    setLoading(false);
-    navigate('/');
+    try {
+      await registerAPI(form.email, form.password, form.fullName.trim());
+      message.success('Registration successful!');
+      navigate('/login');
+    } catch (err) {
+      // Xử lý lỗi trả về từ server
+      const message = err?.response?.data?.message || 'Registration failed. Please try again.';
+      setErrors({ server: message });
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleOAuth = (provider) => console.log(`OAuth: ${provider}`);
@@ -223,17 +233,24 @@ const Register = () => {
             </p>
           </div>
 
+          {/* Server error */}
+          {errors.server && (
+            <div className="mb-4 px-4 py-3 rounded-lg bg-[#fff0f0] border border-[#ba1a1a] text-[13px] text-[#ba1a1a]">
+              {errors.server}
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} noValidate>
             <div className="flex flex-col gap-[14px]">
-              {/* Company Name */}
+              {/* Full Name */}
               <InputField
-                id="companyName"
-                label="Company Name"
-                placeholder="Acme Corp"
-                value={form.companyName}
-                onChange={set('companyName')}
-                icon={<BankOutlined className="text-[#777584]" />}
-                error={errors.companyName}
+                id="fullName"
+                label="Full Name"
+                placeholder="John Doe"
+                value={form.fullName}
+                onChange={set('fullName')}
+                icon={<UserOutlined className="text-[#777584]" />}
+                error={errors.fullName}
               />
 
               {/* Email */}
