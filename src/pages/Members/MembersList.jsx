@@ -30,8 +30,8 @@ const AVATAR_COLORS = [
 // ── Voice Status Tag ──────────────────────────────────────────────────────────
 const VoiceStatusTag = ({ embedding }) => {
   if (embedding)
-    return <Tag icon={<CheckCircleFilled />} color="success">Đủ samples</Tag>;
-  return <Tag icon={<CloseCircleFilled />} color="error">Chưa upload</Tag>;
+    return <Tag icon={<CheckCircleFilled />} color="success">Enough samples</Tag>;
+  return <Tag icon={<CloseCircleFilled />} color="error">Not uploaded</Tag>;
 };
 
 // ── Stat Card ─────────────────────────────────────────────────────────────────
@@ -96,7 +96,7 @@ const MembersList = () => {
       setMembers(res.items ?? []);
       setTotal(res.total ?? 0);
     } catch (err) {
-      message.error('Không thể tải danh sách thành viên.');
+      message.error('Unable to load the member list.');
     } finally {
       setLoading(false);
     }
@@ -104,7 +104,7 @@ const MembersList = () => {
 
   useEffect(() => { fetchMembers(); }, [fetchMembers]);
 
-  // Reset page khi filter thay đổi
+  // Reset page when filters change
   useEffect(() => { setPage(1); }, [search, roleFilter, activeTab]);
 
   // ── Tab filter ─────────────────────────────────────────────────────────────
@@ -122,7 +122,7 @@ const MembersList = () => {
   // ── Columns ────────────────────────────────────────────────────────────────
   const columns = [
     {
-      title: 'HỌ TÊN & EMAIL',
+      title: 'NAME & EMAIL',
       key: 'name',
       render: (_, record) => {
         return (
@@ -145,7 +145,7 @@ const MembersList = () => {
       },
     },
     {
-      title: 'CHỨC VỤ',
+      title: 'ROLE',
       dataIndex: 'role',
       key: 'role',
       render: (role) => (
@@ -160,7 +160,7 @@ const MembersList = () => {
       render: (_, record) => <VoiceStatusTag embedding={record.voice_embedding} />,
     },
     {
-      title: 'NGÀY THÊM',
+      title: 'DATE ADDED',
       dataIndex: 'joined_at',
       key: 'joined_at',
       render: (date) => (
@@ -170,18 +170,18 @@ const MembersList = () => {
       ),
     },
     {
-      title: 'HÀNH ĐỘNG',
+      title: 'ACTIONS',
       key: 'actions',
       render: (_, record) => (
         <Space size={4}>
-          <Tooltip title="Chỉnh sửa">
+          <Tooltip title="Edit">
             <Button
               type="text" size="small" icon={<EditOutlined />}
               style={{ color: '#1f108e' }}
               onClick={() => navigate(`/members/${record.id}/edit`)}
             />
           </Tooltip>
-          <Tooltip title="Xóa">
+          <Tooltip title="Delete">
             <Button
               type="text" size="small" icon={<DeleteOutlined />}
               danger
@@ -198,8 +198,8 @@ const MembersList = () => {
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 24 }}>
         <div>
-          <Title level={2} style={{ margin: 0, color: '#0b1c30' }}>Thành viên hệ thống</Title>
-          <Text type="secondary">Quản lý và cấp quyền truy cập cho đội ngũ của bạn.</Text>
+          <Title level={2} style={{ margin: 0, color: '#0b1c30' }}>System Members</Title>
+          <Text type="secondary">Manage your team and their access permissions.</Text>
         </div>
         <Button
           type="primary"
@@ -211,15 +211,15 @@ const MembersList = () => {
             borderRadius: 10, fontWeight: 600, height: 44,
           }}
         >
-          Thêm thành viên
+          Add Member
         </Button>
       </div>
 
       {/* Stats */}
       <div style={{ display: 'flex', gap: 16, marginBottom: 24 }}>
-        <StatCard title="Tổng thành viên" value={total}          icon={<TeamOutlined />}  color="#1f108e" />
-        <StatCard title="Đủ samples"      value={withEmbedding}   icon={<AudioOutlined />} color="#16a34a" />
-        <StatCard title="Thiếu samples"   value={withoutEmbedding} icon={<WarningFilled />} color="#d97706" />
+        <StatCard title="Total Members" value={total}          icon={<TeamOutlined />}  color="#1f108e" />
+        <StatCard title="Enough samples"      value={withEmbedding}   icon={<AudioOutlined />} color="#16a34a" />
+        <StatCard title="Missing samples"   value={withoutEmbedding} icon={<WarningFilled />} color="#d97706" />
         <StatCard title="AI Insight"      value={98} suffix="%"   icon={<RobotOutlined />} color="#0052CC" />
       </div>
 
@@ -237,7 +237,7 @@ const MembersList = () => {
         }}>
           <Space wrap>
             <Input
-              placeholder="Tìm kiếm thành viên..."
+              placeholder="Search members..."
               prefix={<SearchOutlined style={{ color: '#aaa7b8' }} />}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -248,7 +248,7 @@ const MembersList = () => {
               value={roleFilter}
               onChange={setRoleFilter}
               allowClear
-              placeholder="Chức vụ"
+              placeholder="Role"
               style={{ width: 160 }}
               options={[
                 { value: 'owner',  label: 'Owner' },
@@ -257,17 +257,17 @@ const MembersList = () => {
               ]}
             />
           </Space>
-          <Tooltip title="Xuất danh sách">
-            <Button icon={<DownloadOutlined />} style={{ borderRadius: 8 }}>Xuất</Button>
+          <Tooltip title="Export list">
+            <Button icon={<DownloadOutlined />} style={{ borderRadius: 8 }}>Export</Button>
           </Tooltip>
         </div>
 
         {/* Tabs */}
         <div style={{ padding: '12px 20px 0', display: 'flex', gap: 8 }}>
           {[
-            { key: 'all',    label: 'Tất cả' },
-            { key: 'admin',  label: 'Quản trị viên' },
-            { key: 'member', label: 'Nhân viên' },
+            { key: 'all',    label: 'All' },
+            { key: 'admin',  label: 'Administrator' },
+            { key: 'member', label: 'Employee' },
           ].map(({ key, label }) => (
             <button
               key={key}
@@ -299,7 +299,7 @@ const MembersList = () => {
             onChange: (p, ps) => { setPage(p); setPageSize(ps); },
             showSizeChanger: true,
             pageSizeOptions: ['10', '20', '50'],
-            showTotal: (t) => `Tổng ${t} thành viên`,
+            showTotal: (t) => `Total ${t} members`,
             style: { padding: '12px 20px' },
           }}
           rowClassName={() => 'member-row'}

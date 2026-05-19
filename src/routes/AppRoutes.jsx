@@ -59,7 +59,7 @@ const AppRoutes = () => {
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
 
-      {/* Onboarding Route (thường hiện sau đăng ký) */}
+      {/* Onboarding route (usually shown after registration) */}
       <Route
         path="/onboarding"
         element={

@@ -224,9 +224,9 @@ const Step2_AddMember = ({
             <strong>Email:</strong> {user.email || "—"}
           </p>
           <p className="text-[11px] text-[#777584] mt-0.5">
-            * Tài khoản của bạn đã được hệ thống tự động ghi nhận làm **Owner**
-            (Chủ sở hữu). Bạn chỉ cần khai báo thêm các thành viên khác trong
-            nhóm của bạn dưới đây.
+            * Your account has automatically been registered as **Owner**
+            (Owner). You only need to add the other members in
+            your team below.
           </p>
         </div>
       </div>

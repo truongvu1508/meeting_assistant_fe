@@ -57,7 +57,7 @@ const NewMeeting = () => {
   const [errors, setErrors] = useState({});
   const [previewUrl, setPreviewUrl] = useState(null);
 
-  // Tạo và dọn dẹp preview URL cho file ghi âm/ghi hình đã chọn
+  // Create and clean up the preview URL for the selected recording file
   useEffect(() => {
     if (fileList.length > 0) {
       const fileObj = fileList[0].originFileObj || fileList[0];
@@ -77,7 +77,7 @@ const NewMeeting = () => {
     title: "",
     date: null,
     time: null,
-    language_code: "vi", // Mac dinh la tieng Viet
+    language_code: "vi", // Default language is Vietnamese
     participant_user_ids: [],
     company_id: user?.company_id || "",
     trello_board_id: null,
@@ -85,7 +85,7 @@ const NewMeeting = () => {
     trello_list_id: null,
   });
 
-  // Tu dong dien company_id khi thong tin user trong Redux da tai xong
+  // Auto-fill company_id once user information has loaded in Redux
   useEffect(() => {
     if (user?.company_id) {
       setMeetingData((prev) => ({ ...prev, company_id: user.company_id }));
@@ -111,7 +111,7 @@ const NewMeeting = () => {
     fetchMembers();
   }, [user]);
 
-  // Đồng bộ thông tin meetingData sang Form của Ant Design
+  // Sync meetingData into the Ant Design form
   useEffect(() => {
     form.setFieldsValue({
       title: meetingData.title,
@@ -192,7 +192,7 @@ const NewMeeting = () => {
     }, 0);
   };
 
-  // chi cho phep chon 1 file
+  // Allow only one file
   const onFileChange = (info) => {
     const list = info.fileList.slice(-1);
     setFileList(list);
@@ -201,18 +201,18 @@ const NewMeeting = () => {
     }
   };
 
-  // Xoa file da chon va reset cac trang thai upload
+  // Remove the selected file and reset upload state
   const removeFile = () => {
     setFileList([]);
     setUploadProgress(0);
     setIsUploading(false);
   };
 
-  // Xu ly gui thong tin va file cuoc hop len server
+  // Submit meeting information and the recording file to the server
   const handleProceed = async () => {
     if (!fileList.length) {
       setErrors({ file: true });
-      message.error("Vui lòng chọn hoặc kéo thả file ghi âm cuộc họp!");
+      message.error("Please select or drag and drop a meeting recording file!");
       return;
     }
 
@@ -226,13 +226,13 @@ const NewMeeting = () => {
     formData.append("company_id", meetingData.company_id);
     formData.append("language_code", meetingData.language_code);
 
-    // convert mang ID member thanh chuoi JSON
+    // Convert member ID array to a JSON string
     formData.append(
       "participant_user_ids",
       JSON.stringify(meetingData.participant_user_ids),
     );
 
-    // Gop date va time lai thanh dinh dang ISO 8601 UTC
+    // Combine date and time into an ISO 8601 UTC timestamp
     if (meetingData.date && meetingData.time) {
       const dateStr = meetingData.date.format("YYYY-MM-DD");
       const timeStr = meetingData.time.format("HH:mm:ss");
@@ -240,7 +240,7 @@ const NewMeeting = () => {
       formData.append("scheduled_at", scheduledAt);
     }
 
-    // Them cac truong lien ket Trello neu co
+    // Add Trello integration fields when present
     if (meetingData.trello_board_id)
       formData.append("trello_board_id", meetingData.trello_board_id);
     if (meetingData.trello_board_name)
@@ -265,12 +265,12 @@ const NewMeeting = () => {
       });
 
       setUploadProgress(100);
-      message.success("Tải lên cuộc họp thành công!");
+      message.success("Meeting uploaded successfully!");
 
       navigate(`/meetings/${res.id}/transcript`);
     } catch (error) {
       console.error("Upload failed", error);
-      message.error("Có lỗi xảy ra khi tải lên!");
+      message.error("An error occurred while uploading!");
       setIsUploading(false);
       setUploadProgress(0);
     }
@@ -289,10 +289,10 @@ const NewMeeting = () => {
             />
             <div>
               <Title level={4} style={{ margin: 0, fontWeight: 700 }}>
-                Tạo cuộc họp mới
+                Create New Meeting
               </Title>
               <Text type="secondary" className="text-xs">
-                Bước 1: Tải lên và nhập thông tin cuộc họp
+                Step 1: Upload and enter meeting information
               </Text>
             </div>
           </div>
@@ -304,7 +304,7 @@ const NewMeeting = () => {
               onClick={() => form.submit()}
               loading={isUploading}
             >
-              Tiếp tục
+              Continue
             </Button>
           </Space>
         </div>
@@ -343,7 +343,7 @@ const NewMeeting = () => {
                     rules={[
                       {
                         required: true,
-                        message: "Vui lòng nhập tiêu đề cuộc họp!",
+                        message: "Please enter the meeting title!",
                       },
                     ]}
                     style={{ marginBottom: 0 }}
@@ -371,7 +371,7 @@ const NewMeeting = () => {
                     <Form.Item
                       name="date"
                       rules={[
-                        { required: true, message: "Vui lòng chọn ngày!" },
+                        { required: true, message: "Please select a date!" },
                       ]}
                       style={{ marginBottom: 0 }}
                     >
@@ -392,7 +392,7 @@ const NewMeeting = () => {
                     <Form.Item
                       name="time"
                       rules={[
-                        { required: true, message: "Vui lòng chọn giờ!" },
+                        { required: true, message: "Please select a time!" },
                       ]}
                       style={{ marginBottom: 0 }}
                     >
@@ -422,7 +422,7 @@ const NewMeeting = () => {
                   >
                     <Option value="vi">
                       <Space>
-                        <GlobalOutlined /> Tiếng Việt
+                        <GlobalOutlined /> Vietnamese
                       </Space>
                     </Option>
                     <Option value="en">
@@ -441,7 +441,7 @@ const NewMeeting = () => {
                     rules={[
                       {
                         required: true,
-                        message: "Vui lòng chọn thành viên tham gia cuộc họp!",
+                        message: "Please select meeting participants!",
                       },
                     ]}
                     style={{ marginBottom: 0 }}
@@ -488,7 +488,7 @@ const NewMeeting = () => {
                       rules={[
                         {
                           required: true,
-                          message: "Vui lòng chọn Trello Board!",
+                          message: "Please select a Trello board!",
                         },
                       ]}
                       style={{ marginBottom: "8px" }}
@@ -521,7 +521,7 @@ const NewMeeting = () => {
                       rules={[
                         {
                           required: true,
-                          message: "Vui lòng chọn Trello List!",
+                          message: "Please select a Trello list!",
                         },
                       ]}
                       style={{ marginBottom: 0 }}
@@ -588,7 +588,7 @@ const NewMeeting = () => {
                 </p>
                 {errors.file && (
                   <div className="text-red-500 font-bold text-sm mb-6 animate-pulse">
-                    * Vui lòng chọn hoặc kéo thả file ghi âm cuộc họp!
+                    * Please select or drag and drop a meeting recording file!
                   </div>
                 )}
                 <Upload

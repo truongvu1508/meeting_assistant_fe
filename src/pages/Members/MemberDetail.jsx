@@ -30,16 +30,16 @@ const FieldLabel = ({ children, required, optional }) => (
   <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#777584', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 6 }}>
     {children}
     {required && <span style={{ color: '#ef4444', marginLeft: 2 }}>*</span>}
-    {optional && <span style={{ color: '#aaa7b8', fontWeight: 400, marginLeft: 4 }}>(tuỳ chọn)</span>}
+    {optional && <span style={{ color: '#aaa7b8', fontWeight: 400, marginLeft: 4 }}>(optional)</span>}
   </label>
 );
 
 // ── Voice file row ────────────────────────────────────────────────────────────
 const VoiceFileRow = ({ file, index, uploading, onRemove, onRetry }) => {
   const statusConfig = {
-    done:    { color: '#16a34a', label: 'HOÀN TẤT',     icon: <CheckCircleFilled style={{ color: '#16a34a' }} />,  progress: 100, progressColor: '#16a34a' },
-    uploading:{ color: '#1f108e', label: `ĐANG XỬ LÝ ${uploading}%`, icon: <LoadingOutlined style={{ color: '#1f108e' }} />, progress: uploading, progressColor: '#1f108e' },
-    error:   { color: '#d97706', label: 'CHẤT LƯỢNG THẤP', icon: <WarningFilled style={{ color: '#d97706' }} />,  progress: 100, progressColor: '#d97706' },
+    done:    { color: '#16a34a', label: 'COMPLETED',     icon: <CheckCircleFilled style={{ color: '#16a34a' }} />,  progress: 100, progressColor: '#16a34a' },
+    uploading:{ color: '#1f108e', label: `PROCESSING ${uploading}%`, icon: <LoadingOutlined style={{ color: '#1f108e' }} />, progress: uploading, progressColor: '#1f108e' },
+    error:   { color: '#d97706', label: 'LOW QUALITY', icon: <WarningFilled style={{ color: '#d97706' }} />,  progress: 100, progressColor: '#d97706' },
   };
 
   const s = statusConfig[file.status] || statusConfig.done;
@@ -77,7 +77,7 @@ const VoiceFileRow = ({ file, index, uploading, onRemove, onRetry }) => {
           />
           {file.status === 'error' && (
             <Text style={{ fontSize: 11, color: '#d97706' }}>
-              Phát hiện nhiều tạp âm, nên tải lên bản thu rõ hơn
+              Too much background noise detected. Upload a clearer recording.
             </Text>
           )}
         </div>
@@ -88,8 +88,8 @@ const VoiceFileRow = ({ file, index, uploading, onRemove, onRetry }) => {
           {s.label}
         </Tag>
         {file.status === 'error'
-          ? <Tooltip title="Thử lại"><Button type="text" size="small" icon={<ReloadOutlined />} onClick={onRetry} /></Tooltip>
-          : <Tooltip title="Xoá"><Button type="text" size="small" icon={<DeleteOutlined />} danger onClick={onRemove} /></Tooltip>
+          ? <Tooltip title="Retry"><Button type="text" size="small" icon={<ReloadOutlined />} onClick={onRetry} /></Tooltip>
+          : <Tooltip title="Delete"><Button type="text" size="small" icon={<DeleteOutlined />} danger onClick={onRemove} /></Tooltip>
         }
       </div>
     </div>
@@ -126,14 +126,14 @@ const DropZone = ({ onFiles, disabled }) => {
         onChange={(e) => onFiles(Array.from(e.target.files))} />
       <InboxOutlined style={{ fontSize: 32, color: '#1f108e', marginBottom: 8 }} />
       <Text style={{ display: 'block', fontWeight: 600, color: '#0b1c30' }}>
-        Tải lên file âm thanh mẫu
+        Upload sample audio files
       </Text>
       <Text type="secondary" style={{ fontSize: 12 }}>
-        Kéo vào 3-5 file âm thanh (MP3, WAV) tại đây hoặc{' '}
-        <span style={{ color: '#1f108e', fontWeight: 600 }}>Duyệt file</span>
+        Drag 3-5 audio files (MP3, WAV) here or{' '}
+        <span style={{ color: '#1f108e', fontWeight: 600 }}>Browse files</span>
       </Text>
       <div style={{ marginTop: 8, fontSize: 11, color: '#aaa7b8' }}>
-        DUNG LƯỢNG TỐI ĐA: 10MB/FILE • THỜI LƯỢNG TỐI ƯU: 15-30 GIÂY
+        MAX SIZE: 10MB/FILE - OPTIMAL LENGTH: 15-30 SECONDS
       </div>
     </div>
   );
@@ -160,7 +160,7 @@ const MemberDetail = () => {
 
   const setField = (k, v) => setForm((p) => ({ ...p, [k]: v }));
 
-  // ── Load member nếu edit mode ─────────────────────────────────────────────
+  // ── Load member in edit mode ─────────────────────────────────────────────
   useEffect(() => {
     if (!isEdit) return;
     getMemberByIdAPI(id)
@@ -175,7 +175,7 @@ const MemberDetail = () => {
         });
         if (m.avatar_url) setPreview(m.avatar_url);
       })
-      .catch(() => message.error('Không thể tải thông tin thành viên.'))
+      .catch(() => message.error('Unable to load member information.'))
       .finally(() => setLoading(false));
   }, [id]);
 
@@ -205,8 +205,8 @@ const MemberDetail = () => {
 
   // ── Submit ────────────────────────────────────────────────────────────────
   const handleSave = async () => {
-    if (!form.fullName.trim()) return message.error('Vui lòng nhập họ tên.');
-    if (!form.role)            return message.error('Vui lòng chọn chức vụ.');
+    if (!form.fullName.trim()) return message.error('Please enter the full name.');
+    if (!form.role)            return message.error('Please select a role.');
 
     setSaving(true);
     try {
@@ -230,10 +230,10 @@ const MemberDetail = () => {
       if (isEdit) await updateMemberAPI(id, fd);
       else        await createMemberAPI(fd);
 
-      message.success(isEdit ? 'Cập nhật thành công!' : 'Thêm thành viên thành công!');
+      message.success(isEdit ? 'Updated successfully!' : 'Member added successfully!');
       navigate('/members');
     } catch (e) {
-      message.error(e?.response?.data?.detail || 'Có lỗi xảy ra.');
+      message.error(e?.response?.data?.detail || 'Something went wrong.');
     } finally {
       setSaving(false);
     }
@@ -253,24 +253,24 @@ const MemberDetail = () => {
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 28 }}>
         <div>
           <Title level={2} style={{ margin: 0, color: '#0b1c30' }}>
-            {isEdit ? 'Chỉnh sửa thành viên' : 'Thêm thành viên'}
+            {isEdit ? 'Edit members' : 'Add Member'}
           </Title>
           <Text type="secondary">
             {isEdit
-              ? 'Cập nhật thông tin cá nhân và dữ liệu sinh trắc học giọng nói.'
-              : 'Thêm thành viên mới và thiết lập nhận dạng giọng nói.'}
+              ? 'Update personal information and voice biometric data.'
+              : 'Add a new member and set up voice recognition.'}
           </Text>
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
           <Button size="large" style={{ borderRadius: 10, height: 44 }} onClick={() => navigate('/members')}>
-            Huỷ
+            Cancel
           </Button>
           <Button
             type="primary" size="large" loading={saving}
             onClick={handleSave}
             style={{ background: '#1f108e', borderColor: '#1f108e', borderRadius: 10, fontWeight: 600, height: 44 }}
           >
-            {isEdit ? 'Lưu thay đổi' : 'Thêm thành viên'}
+            {isEdit ? 'Save changes' : 'Add Member'}
           </Button>
         </div>
       </div>
@@ -308,7 +308,7 @@ const MemberDetail = () => {
                 </button>
                 <input ref={avatarRef} type="file" accept="image/*" hidden onChange={handleAvatar} />
               </div>
-              <Text strong style={{ fontSize: 15, color: '#0b1c30' }}>{form.fullName || 'Tên thành viên'}</Text>
+              <Text strong style={{ fontSize: 15, color: '#0b1c30' }}>{form.fullName || 'Member name'}</Text>
               {form.role && (
                 <Tag color="blue" style={{ marginTop: 4, borderRadius: 20, fontWeight: 500 }}>{form.role}</Tag>
               )}
@@ -317,10 +317,10 @@ const MemberDetail = () => {
             {/* Fields */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div>
-                <FieldLabel required>Họ tên</FieldLabel>
+                <FieldLabel required>Full name</FieldLabel>
                 <Input
                   prefix={<UserOutlined style={{ color: '#aaa7b8' }} />}
-                  placeholder="Lê Minh Anh"
+                  placeholder="Alex Nguyen"
                   value={form.fullName}
                   onChange={(e) => setField('fullName', e.target.value)}
                 />
@@ -335,10 +335,10 @@ const MemberDetail = () => {
                 />
               </div>
               <div>
-                <FieldLabel required>Chức vụ</FieldLabel>
+                <FieldLabel required>Role</FieldLabel>
                 <Select
                   value={form.role || undefined}
-                  placeholder="Chọn chức vụ"
+                  placeholder="Select a role"
                   onChange={(v) => setField('role', v)}
                   style={{ width: '100%' }}
                   options={MEMBER_ROLES.map((r) => ({ value: r, label: r }))}
@@ -374,17 +374,17 @@ const MemberDetail = () => {
             borderRadius: 16, padding: '18px 20px', color: 'white',
           }}>
             <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1 }}>
-              Trạng thái hệ thống
+              System status
             </Text>
             <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 {/* <ShieldCheckOutlined style={{ color: '#a5f3fc' }} /> */}
-                <Text style={{ color: 'white', fontSize: 13 }}>Tài khoản đã xác thực</Text>
+                <Text style={{ color: 'white', fontSize: 13 }}>Account verified</Text>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <RocketOutlined style={{ color: doneCount >= 3 ? '#86efac' : 'rgba(255,255,255,0.4)' }} />
                 <Text style={{ color: doneCount >= 3 ? '#86efac' : 'rgba(255,255,255,0.6)', fontSize: 13 }}>
-                  {doneCount >= 3 ? 'AI Ready: Có thể nhận diện' : `AI Ready: Cần thêm ${3 - doneCount} mẫu`}
+                  {doneCount >= 3 ? 'AI Ready: Can identify' : `AI Ready: Need ${3 - doneCount} samples`}
                 </Text>
               </div>
             </div>
@@ -404,7 +404,7 @@ const MemberDetail = () => {
             <div>
               <Title level={4} style={{ margin: 0, color: '#0b1c30' }}>Voice Enrollment</Title>
               <Text type="secondary" style={{ fontSize: 13 }}>
-                Dữ liệu âm thanh dùng cho việc định danh người nói trong cuộc họp.
+                Audio data is used to identify speakers in meetings.
               </Text>
             </div>
           </div>
@@ -421,7 +421,7 @@ const MemberDetail = () => {
             <div style={{ marginBottom: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                 <Text strong style={{ color: '#0b1c30' }}>
-                  Danh sách tệp ({doneCount}/{voiceFiles.length})
+                  File list ({doneCount}/{voiceFiles.length})
                 </Text>
                 {doneCount >= 3 && <CheckCircleFilled style={{ color: '#16a34a' }} />}
               </div>
@@ -448,8 +448,8 @@ const MemberDetail = () => {
           }}>
             <InfoCircleOutlined style={{ color: '#1f108e', marginTop: 2, flexShrink: 0 }} />
             <Text style={{ fontSize: 13, color: '#464553' }}>
-              <strong>Hướng dẫn:</strong> Hệ thống cần tối thiểu 3 mẫu giọng nói sạch để tạo mô hình sinh trắc học chính xác.
-              Hiện tại bạn đã có <strong>{doneCount} mẫu</strong> đạt chuẩn.
+              <strong>Guidance:</strong> The system needs at least 3 clean voice samples to build an accurate biometric model.
+              You currently have <strong>{doneCount} samples</strong> valid samples.
             </Text>
           </div>
         </div>
