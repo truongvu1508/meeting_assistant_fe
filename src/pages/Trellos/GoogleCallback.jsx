@@ -1,42 +1,50 @@
-import { useEffect, useState } from 'react';
-import { CheckCircleFilled, CloseCircleFilled, LoadingOutlined } from '@ant-design/icons';
-import { saveGoogleCodeAPI } from '../../api/company';
+import { useEffect, useState } from "react";
+import {
+  CheckCircleFilled,
+  CloseCircleFilled,
+  LoadingOutlined,
+} from "@ant-design/icons";
+import { saveGoogleCodeAPI } from "../../api/company";
 
 const GoogleCallback = () => {
-  const [phase, setPhase] = useState('connecting');
-  const [errorMsg, setErrorMsg] = useState('');
+  const [phase, setPhase] = useState("connecting");
+  const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const code = params.get('code');
-    const companyId = params.get('state') || params.get('companyId');
-    const googleError = params.get('error');
+    const code = params.get("code");
+    const companyId = params.get("state") || params.get("companyId");
+    const googleError = params.get("error");
 
     if (googleError) {
       setErrorMsg(googleError);
-      setPhase('error');
+      setPhase("error");
       return;
     }
     if (!code) {
-      setErrorMsg('Không tìm thấy authorization code.');
-      setPhase('error');
+      setErrorMsg("Không tìm thấy authorization code.");
+      setPhase("error");
       return;
     }
     if (!companyId) {
-      setErrorMsg('Không tìm thấy company.');
-      setPhase('error');
+      setErrorMsg("Không tìm thấy company.");
+      setPhase("error");
       return;
     }
 
     const run = async () => {
       try {
-        setPhase('connecting');
+        setPhase("connecting");
         await saveGoogleCodeAPI(companyId, code);
-        setPhase('success');
+        setPhase("success");
         setTimeout(() => window.close(), 1200);
       } catch (e) {
-        setErrorMsg(e?.detail || e?.response?.data?.detail || 'Không thể kết nối Google Calendar.');
-        setPhase('error');
+        setErrorMsg(
+          e?.detail ||
+            e?.response?.data?.detail ||
+            "Không thể kết nối Google Calendar.",
+        );
+        setPhase("error");
       }
     };
 
@@ -45,18 +53,18 @@ const GoogleCallback = () => {
 
   const phases = {
     connecting: {
-      icon: <LoadingOutlined style={{ fontSize: 32, color: '#1a73e8' }} spin />,
-      title: 'Đang kết nối Google Calendar...',
-      sub: 'Vui lòng không đóng cửa sổ này.',
+      icon: <LoadingOutlined style={{ fontSize: 32, color: "#1a73e8" }} spin />,
+      title: "Đang kết nối Google Calendar...",
+      sub: "Vui lòng không đóng cửa sổ này.",
     },
     success: {
-      icon: <CheckCircleFilled style={{ fontSize: 32, color: '#16a34a' }} />,
-      title: 'Kết nối thành công!',
-      sub: 'Cửa sổ sẽ tự đóng...',
+      icon: <CheckCircleFilled style={{ fontSize: 32, color: "#16a34a" }} />,
+      title: "Kết nối thành công!",
+      sub: "Cửa sổ sẽ tự đóng...",
     },
     error: {
-      icon: <CloseCircleFilled style={{ fontSize: 32, color: '#ef4444' }} />,
-      title: 'Kết nối thất bại',
+      icon: <CloseCircleFilled style={{ fontSize: 32, color: "#ef4444" }} />,
+      title: "Kết nối thất bại",
       sub: errorMsg,
     },
   };
@@ -77,7 +85,7 @@ const GoogleCallback = () => {
           <p className="text-sm text-[#777584] mt-1">{current.sub}</p>
         </div>
 
-        {phase === 'error' && (
+        {phase === "error" && (
           <button
             type="button"
             onClick={() => window.close()}

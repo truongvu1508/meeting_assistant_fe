@@ -15,7 +15,7 @@ const initialState = {
   isAuthenticated: !!storedToken,
   user: storedUser,       
   token: storedToken,     
-  companyId: null,        
+  companyId: storedUser?.company_id || storedUser?.companyId || null,        
 };
 
 const authSlice = createSlice({

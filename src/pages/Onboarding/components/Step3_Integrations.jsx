@@ -1,7 +1,5 @@
 import {
   CheckOutlined,
-  CheckCircleFilled,
-  NotificationOutlined,
   LoadingOutlined,
   LockOutlined,
   ReloadOutlined,
@@ -9,7 +7,6 @@ import {
   CalendarOutlined,
 } from '@ant-design/icons';
 import { useState, useEffect } from 'react';
-import { INTEGRATIONS } from '../constants';
 import {
   getTrelloAuthURL,
   updateCompanyTrelloKey,
@@ -40,7 +37,7 @@ const TrelloBoardList = ({ boards, loading, onRefresh }) => {
     );
   }
 
-  if (!boards || boards.length === 0) {
+  if (!boards || !Array.isArray(boards) || boards.length === 0) {
     return (
       <div className="flex items-center justify-between text-[12px] text-[#777584]">
         <span>No boards have been synced yet.</span>
@@ -112,8 +109,8 @@ const TrelloSetupCard = ({ data, onChange, companyId }) => {
     setBoardsLoading(true);
     try {
       const res = await getCompanyTrelloBoardsAPI(companyId);
-      // res.data hoặc res tùy axios interceptor của bạn
-      setBoards(res.data ?? res ?? []);
+      const boardList = res.data ?? res ?? [];
+      setBoards(Array.isArray(boardList) ? boardList : []);
     } catch {
       setBoards([]);
     } finally {
@@ -170,7 +167,8 @@ const TrelloSetupCard = ({ data, onChange, companyId }) => {
           setBoardsLoading(true);
           try {
             const boardRes = await getCompanyTrelloBoardsAPI(companyId);
-            setBoards(boardRes.data ?? boardRes ?? []);
+            const boardList = boardRes.data ?? boardRes ?? [];
+            setBoards(Array.isArray(boardList) ? boardList : []);
           } catch {
             setBoards([]);
           } finally {
@@ -518,92 +516,12 @@ const GoogleCalendarCard = ({ data, onChange, companyId }) => {
   );
 };
 
-// ── Other Integration Card ────────────────────────────────────────────────────
-const OtherIntegrationCard = ({ id, name, icon, bg, description, connected, onToggle }) => {
-  const on = connected.includes(id);
-  return (
-    <div
-      onClick={onToggle}
-      className={`p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 ${
-        on ? 'border-[#1f108e] bg-[#eff4ff]' : 'border-[#ebe9f4] bg-white hover:border-[#c8c4d5]'
-      }`}
-    >
-      <div className="flex items-start justify-between mb-2">
-        <div className="flex items-center gap-2.5">
-          <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-            style={{ background: bg }}
-          >
-            {icon}
-          </div>
-          <span className="font-semibold text-[#0b1c30] text-sm">{name}</span>
-        </div>
-        <div
-          className={`w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 transition-all ${
-            on ? 'bg-[#1f108e]' : 'border-2 border-[#c8c4d5]'
-          }`}
-        >
-          {on && <CheckOutlined style={{ fontSize: 10, color: 'white' }} />}
-        </div>
-      </div>
-      <p className="text-[12px] text-[#777584] leading-relaxed">{description}</p>
-    </div>
-  );
-};
-
 // ── Step 3 Root ───────────────────────────────────────────────────────────────
 const Step3_Integrations = ({ data, onChange, companyId }) => {
-  const otherIntegrations = INTEGRATIONS.filter((i) => !['trello', 'google_calendar'].includes(i.id));
-
-  const toggleOther = (id) => {
-    const next = data.connected.includes(id)
-      ? data.connected.filter((x) => x !== id)
-      : [...data.connected, id];
-    onChange('connected', next);
-  };
-
   return (
     <div className="flex flex-col gap-4">
       <TrelloSetupCard data={data} onChange={onChange} companyId={companyId} />
       <GoogleCalendarCard data={data} onChange={onChange} companyId={companyId} />
-
-      {otherIntegrations.length > 0 && (
-        <div className="grid grid-cols-2 gap-3">
-          {otherIntegrations.map(({ id, name, icon, bg, description }) => (
-            <OtherIntegrationCard
-              key={id}
-              id={id}
-              name={name}
-              icon={icon}
-              bg={bg}
-              description={description}
-              connected={data.connected}
-              onToggle={() => toggleOther(id)}
-            />
-          ))}
-        </div>
-      )}
-
-      {data.connected.length > 0 && (
-        <div className="bg-[#f0fdf4] border border-green-200 rounded-xl px-4 py-3 flex items-center gap-2.5">
-          <CheckCircleFilled style={{ color: '#16a34a', fontSize: 15 }} />
-          <p className="text-sm text-green-700">
-            <strong>
-              {data.connected.length} integration{data.connected.length > 1 ? 's' : ''}
-            </strong>{' '}
-            selected — configure details after setup.
-          </p>
-        </div>
-      )}
-
-      <div className="flex items-start gap-2.5 px-4 py-3 rounded-xl bg-[#fffbeb] border border-yellow-200">
-        <NotificationOutlined
-          style={{ color: '#b45309', fontSize: 14, flexShrink: 0, marginTop: 2 }}
-        />
-        <p className="text-[12px] text-yellow-800">
-          Integrations can be connected later from Settings. Selecting them now just marks your preference.
-        </p>
-      </div>
     </div>
   );
 };
