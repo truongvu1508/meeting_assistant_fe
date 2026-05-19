@@ -35,39 +35,11 @@ export const INTEGRATIONS = [
     description: 'Sync meeting action items to Trello boards automatically.',
   },
   {
-    id: 'slack',
-    name: 'Slack',
-    icon: <MessageOutlined style={{ fontSize: 20, color: '#4A154B' }} />,
-    bg: '#F5EDF9',
-    description: 'Send meeting summaries and reminders to your Slack channels.',
-  },
-  {
     id: 'google_calendar',
     name: 'Google Calendar',
     icon: <CalendarOutlined style={{ fontSize: 20, color: '#1A73E8' }} />,
     bg: '#E8F0FE',
     description: 'Auto-schedule and sync meetings from your calendar.',
-  },
-  {
-    id: 'notion',
-    name: 'Notion',
-    icon: <FileTextOutlined style={{ fontSize: 20, color: '#37352F' }} />,
-    bg: '#F5F5F4',
-    description: 'Export meeting notes and transcripts directly to Notion.',
-  },
-  {
-    id: 'jira',
-    name: 'Jira',
-    icon: <BugOutlined style={{ fontSize: 20, color: '#0052CC' }} />,
-    bg: '#EBF2FF',
-    description: 'Create Jira tickets from meeting action items.',
-  },
-  {
-    id: 'zoom',
-    name: 'Zoom',
-    icon: <VideoCameraOutlined style={{ fontSize: 20, color: '#2D8CFF' }} />,
-    bg: '#E8F3FF',
-    description: 'Auto-join and record Zoom meetings with AI assistance.',
   },
 ];
 
@@ -95,7 +67,7 @@ export const LEFT_CONTENT = [
     sub: 'Integrate with the apps your team already uses for a seamless workflow.',
     features: [
       { icon: <ProjectOutlined      style={{ fontSize: 16, color: '#1f108e' }} />, text: 'Sync action items to Trello'        },
-      { icon: <NotificationOutlined style={{ fontSize: 16, color: '#1f108e' }} />, text: 'Post summaries to Slack'            },
+      { icon: <NotificationOutlined style={{ fontSize: 16, color: '#1f108e' }} />, text: 'Receive email notifications'     },
       { icon: <CalendarOutlined     style={{ fontSize: 16, color: '#1f108e' }} />, text: 'Auto-schedule with Google Calendar' },
     ],
   },

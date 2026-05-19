@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useSelector } from "react-redux";
 import {
   ArrowLeftOutlined,
   ArrowRightOutlined,
@@ -36,13 +37,17 @@ import {
 } from "antd";
 import MeetingSteps from "../../components/MeetingSteps";
 import { fetchMeetingDetailAPI } from "../../api/meeting";
+import { getMembersAPI } from "../../api/member";
 import {
   fetchMeetingTranscriptAPI,
   resolveSpeakerAPI,
   confirmSpeakersAPI,
   updateUtteranceAPI,
 } from "../../api/transcript";
+import MemberAvatar from "../../components/MemberAvatar";
 import "./Meetings.css";
+import { getWordDiff } from "../../utils/diff";
+import TranscriptMappingSkeleton from "../../components/TranscriptMappingSkeleton";
 
 const { Title, Text, Paragraph } = Typography;
 const { Option } = Select;
@@ -53,11 +58,14 @@ const TranscriptMapping = () => {
   const { id } = useParams();
   const audioRef = useRef(null);
 
+  const { user } = useSelector((state) => state.auth);
+
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
 
   const [participants, setParticipants] = useState([]);
+  const [companyMembers, setCompanyMembers] = useState([]);
   const [transcriptData, setTranscriptData] = useState(null);
   const [utterances, setUtterances] = useState([]);
   const [mapping, setMapping] = useState({});
@@ -70,8 +78,28 @@ const TranscriptMapping = () => {
   const [editingUtteranceId, setEditingUtteranceId] = useState(null);
   const [editingUtteranceText, setEditingUtteranceText] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Load company members to map IDs to names
+  useEffect(() => {
+    const fetchCompanyMembers = async () => {
+      const activeCompanyId = user?.company_id || user?.companyId;
+      if (!activeCompanyId) return;
+      try {
+        const res = await getMembersAPI({
+          company_id: activeCompanyId,
+          page: 1,
+          page_size: 100,
+        });
+        if (res && res.items) {
+          setCompanyMembers(res.items);
+        }
+      } catch (error) {
+        console.error("Failed to load company members:", error);
+      }
+    };
+    fetchCompanyMembers();
+  }, [user]);
 
-  // Co che Polling moi 3 giay de kiem tra neu AI da hoan thanh
+  // Co che Polling moi 5 giay de kiem tra neu AI da hoan thanh
   useEffect(() => {
     let timerId;
     let isMounted = true;
@@ -166,11 +194,11 @@ const TranscriptMapping = () => {
           setIsTranscribing(false);
         }
       } catch (err) {
-        console.log("Transcript not ready yet, polling in 3s...", err);
-        // Neu transcript chua san sang, hen gio 3 giay sau goi lai
+        console.log("Transcript not ready yet, polling in 5s...", err);
+        // Neu transcript chua san sang, hen gio 5 giay sau goi lai
         if (isMounted) {
           setIsTranscribing(true);
-          timerId = setTimeout(checkTranscript, 3000);
+          timerId = setTimeout(checkTranscript, 5000);
         }
       }
     };
@@ -309,8 +337,10 @@ const TranscriptMapping = () => {
   const getSpeakerName = (speakerLabel) => {
     const userId = mapping[speakerLabel];
     if (!userId) return speakerLabel;
-    const user = participants.find((p) => p.user_id === userId);
-    return user ? user.name || "Participant" : speakerLabel;
+    const member = companyMembers.find(
+      (m) => m.id === userId || m.account_id === userId,
+    );
+    return member ? member.full_name : `User ${userId.substring(0, 6)}`;
   };
 
   return (
@@ -333,26 +363,37 @@ const TranscriptMapping = () => {
               className="border-none shadow-none bg-slate-50 hover:bg-slate-100"
             />
             <div>
-              <Title level={4} style={{ margin: 0, fontWeight: 800 }}>
+              <Title level={4} style={{ margin: 0, fontWeight: 700 }}>
                 Review Transcript & Speakers
               </Title>
-              <Space className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">
+              <Space className="text-slate-400 text-[10px] uppercase tracking-wider">
                 <Badge status={isTranscribing ? "processing" : "success"} />
                 <span className="mr-2">
                   {isTranscribing
-                    ? "Analyzing & Diarizing..."
-                    : "Diarization Complete"}
+                    ? "Đang phân tích & phân tách giọng..."
+                    : "Hoàn tất phân tách giọng nói"}
                 </span>
                 {!isTranscribing && (
                   <>
                     <Divider type="vertical" />
                     <Space>
-                      <ClockCircleOutlined /> 24:12 Duration
+                      <ClockCircleOutlined />
+                      <span>
+                        Thời lượng:{" "}
+                        <strong className="font-bold text-slate-700">
+                          {formatTime(duration)}
+                        </strong>
+                      </span>
                     </Space>
                     <Divider type="vertical" />
                     <Space>
-                      <UserOutlined /> {Object.keys(mapping).length} Speakers
-                      identified
+                      <UserOutlined />
+                      <span>
+                        Số người nói:{" "}
+                        <strong className="font-bold text-slate-700">
+                          {Object.keys(mapping).length}
+                        </strong>
+                      </span>
                     </Space>
                   </>
                 )}
@@ -362,17 +403,11 @@ const TranscriptMapping = () => {
 
           <Space size="middle" className="hidden sm:flex">
             <Button
-              className="rounded-xl border-slate-200 font-medium"
-              disabled={isTranscribing}
-            >
-              Lưu bản nháp
-            </Button>
-            <Button
               type="primary"
               loading={isSubmitting}
               disabled={isTranscribing}
               icon={<ArrowRightOutlined />}
-              className="bg-indigo-600 hover:bg-indigo-700 border-none px-6 h-10 font-bold rounded-xl shadow-lg shadow-indigo-100 disabled:bg-slate-100"
+              className="!bg-primary border-none px-6 h-10 font-bold rounded-xl shadow-lg shadow-indigo-100 disabled:bg-slate-100"
               onClick={handleConfirmAndContinue}
             >
               Tiếp tục
@@ -382,186 +417,15 @@ const TranscriptMapping = () => {
       </div>
 
       {/* Steps */}
-      <div className="max-w-4xl mx-auto mb-12 mt-8">
+      <div className="max-w-6xl mx-auto mb-12 mt-8">
         <MeetingSteps
           current={isTranscribing ? 1 : 2}
-          loadingStep={isSubmitting ? 3 : (isTranscribing ? 1 : null)}
+          loadingStep={isSubmitting ? 3 : isTranscribing ? 1 : null}
         />
       </div>
 
       {isTranscribing ? (
-        <div className="max-w-7xl mx-auto p-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
-          {/* Left Column Skeleton */}
-          <div className="lg:col-span-8">
-            <div className="flex justify-between items-center mb-4">
-              <Title level={5} style={{ margin: 0, fontWeight: 700 }}>
-                Full Audio
-              </Title>
-              <Button
-                icon={<SoundOutlined />}
-                size="middle"
-                disabled
-                className="rounded-xl border-indigo-100 text-indigo-300 font-bold"
-              >
-                Listen All
-              </Button>
-            </div>
-
-            {/* Audio Bar Skeleton */}
-            <div className="mb-6 flex items-center gap-6">
-              <Button
-                type="primary"
-                shape="circle"
-                size="large"
-                disabled
-                icon={<PlayCircleFilled />}
-                className="bg-indigo-200 border-none flex-shrink-0"
-              />
-              <div className="flex-1 space-y-2">
-                <Skeleton.Button
-                  active
-                  block
-                  style={{ height: 12, borderRadius: 6 }}
-                />
-                <div className="flex justify-between -mt-1">
-                  <Skeleton.Input active style={{ width: 40, height: 12 }} />
-                  <Skeleton.Input active style={{ width: 40, height: 12 }} />
-                </div>
-              </div>
-              <Space className="flex-shrink-0">
-                <Button
-                  disabled
-                  icon={<StepBackwardOutlined />}
-                  className="border-none bg-slate-50 rounded-lg text-slate-300"
-                />
-                <Button
-                  disabled
-                  icon={<StepForwardOutlined />}
-                  className="border-none bg-slate-50 rounded-lg text-slate-300"
-                />
-              </Space>
-            </div>
-
-            <div className="mb-4">
-              <Title level={5} style={{ margin: 0, fontWeight: 700 }}>
-                Full Transcript
-              </Title>
-            </div>
-
-            {/* Transcript Skeletons */}
-            <div className="bg-white p-8 rounded-[12px] border border-slate-100 shadow-sm space-y-2 animate-pulse">
-              {[1, 2, 3, 4].map((i) => (
-                <div
-                  key={i}
-                  className="flex gap-4 p-4 rounded-[12px] border border-transparent"
-                >
-                  <div className="flex-shrink-0 pt-1">
-                    <Skeleton.Avatar
-                      active
-                      size={42}
-                      shape="circle"
-                      className="shadow-sm border-2 border-white ring-1 ring-neutral-100"
-                    />
-                  </div>
-                  <div className="flex-1 min-w-0 space-y-1.5">
-                    <div className="flex justify-between items-center mb-1.5 px-1">
-                      <Space size={10}>
-                        <Skeleton.Input
-                          active
-                          style={{ width: 100, height: 16 }}
-                        />
-                        <Skeleton.Input
-                          active
-                          style={{ width: 60, height: 12 }}
-                        />
-                      </Space>
-                    </div>
-                    {/* Chat Bubble Box */}
-                    <div className="p-5 rounded-tr-[16px] rounded-br-[16px] rounded-bl-[16px] rounded-tl-[4px] border border-primary-100 bg-white shadow-sm space-y-2">
-                      <Skeleton active paragraph={{ rows: 2 }} title={false} />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Right Column Skeleton */}
-          <div className="lg:col-span-4">
-            <div className="sticky top-28">
-              <div className="mb-6">
-                <Title level={5} style={{ margin: 0, fontWeight: 700 }}>
-                  Speaker Mapping
-                </Title>
-                <Text type="secondary" className="text-xs font-medium">
-                  Identify participants to improve AI analysis accuracy.
-                </Text>
-              </div>
-
-              <div className="space-y-4">
-                {[1, 2, 3].map((i) => (
-                  <Card
-                    key={i}
-                    className="rounded-[28px] border-2 border-slate-100 shadow-sm"
-                    styles={{ body: { padding: "24px" } }}
-                  >
-                    <div className="flex justify-between items-start mb-4">
-                      <Space>
-                        <Skeleton.Avatar
-                          active
-                          size="large"
-                          shape="square"
-                          className="rounded-xl"
-                        />
-                        <div className="space-y-1">
-                          <Skeleton.Input
-                            active
-                            style={{ width: 90, height: 16 }}
-                          />
-                          <div className="text-[10px] text-slate-400 font-bold uppercase mt-1">
-                            <Skeleton.Input
-                              active
-                              style={{ width: 60, height: 10 }}
-                            />
-                          </div>
-                        </div>
-                      </Space>
-                    </div>
-
-                    <div className="mb-4">
-                      <Text className="text-[11px] text-slate-400 uppercase font-bold block mb-2">
-                        Đây là ai?
-                      </Text>
-                      <Skeleton.Button
-                        active
-                        block
-                        style={{ height: 40, borderRadius: 12 }}
-                      />
-                    </div>
-
-                    <div className="bg-white/50 p-3 rounded-2xl border border-slate-100 space-y-1">
-                      <div className="flex justify-between items-center mb-1">
-                        <Skeleton.Input
-                          active
-                          style={{ width: 60, height: 10 }}
-                        />
-                        <Skeleton.Input
-                          active
-                          style={{ width: 30, height: 10 }}
-                        />
-                      </div>
-                      <Skeleton.Button
-                        active
-                        block
-                        style={{ height: 8, borderRadius: 4 }}
-                      />
-                    </div>
-                  </Card>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
+        <TranscriptMappingSkeleton />
       ) : (
         <div className="max-w-7xl mx-auto p-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Left Column: Full Transcript */}
@@ -573,7 +437,7 @@ const TranscriptMapping = () => {
               <Button
                 icon={<SoundOutlined />}
                 size="middle"
-                className="rounded-xl border-indigo-200 text-indigo-600 font-bold"
+                className="rounded-xl border-indigo-200 text-indigo-600 font-bold hover:!bg-indigo-50 hover:!text-primary"
                 onClick={() => handlePlaySegment(0)}
               >
                 Listen All
@@ -587,7 +451,7 @@ const TranscriptMapping = () => {
                 shape="circle"
                 size="large"
                 icon={isPlaying ? <PauseCircleFilled /> : <PlayCircleFilled />}
-                className="bg-indigo-600 border-none flex-shrink-0"
+                className="!bg-primary border-none flex-shrink-0"
                 onClick={togglePlay}
               />
               <div className="flex-1">
@@ -611,12 +475,12 @@ const TranscriptMapping = () => {
               <Space className="flex-shrink-0">
                 <Button
                   icon={<StepBackwardOutlined />}
-                  className="border-none bg-slate-50 rounded-lg"
+                  className="border-none bg-slate-50 hover:!bg-indigo-50 hover:!text-primary rounded-lg transition-colors"
                   onClick={() => handleSeek(currentTime - 10)}
                 />
                 <Button
                   icon={<StepForwardOutlined />}
-                  className="border-none bg-slate-50 rounded-lg"
+                  className="border-none bg-slate-50 hover:!bg-indigo-50 hover:!text-primary rounded-lg transition-colors"
                   onClick={() => handleSeek(currentTime + 10)}
                 />
               </Space>
@@ -628,7 +492,7 @@ const TranscriptMapping = () => {
               </Title>
             </div>
 
-            <div className="bg-white p-8 rounded-[12px] border border-slate-100 shadow-sm">
+            <div className="bg-white p-5 rounded-[12px] border border-slate-100 shadow-sm max-h-[600px] overflow-y-auto custom-scrollbar">
               <div className="space-y-2">
                 {utterances.map((item, index) => {
                   const isCurrent =
@@ -649,9 +513,12 @@ const TranscriptMapping = () => {
                     >
                       {/* Left: Avatar */}
                       <div className="flex-shrink-0 pt-1">
-                        <Avatar
+                        <MemberAvatar
+                          fullName={getSpeakerName(item.speaker_label)}
+                          userId={
+                            mapping[item.speaker_label] || item.speaker_label
+                          }
                           size={42}
-                          src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${item.speaker_label}`}
                           className="shadow-sm border-2 border-white ring-1 ring-neutral-100"
                         />
                       </div>
@@ -727,18 +594,54 @@ const TranscriptMapping = () => {
                               </Space>
                             </div>
                           ) : (
-                            <div className="flex justify-between items-start gap-4">
+                            <div className="flex justify-between items-start gap-1">
                               <div className="flex-1">
                                 <Paragraph className="text-neutral-600 leading-relaxed mb-0 text-[14.5px] font-medium opacity-90">
-                                  {item.text}
+                                  {item.is_edited && item.original_text ? (
+                                    <span className="inline-block">
+                                      {getWordDiff(
+                                        item.original_text,
+                                        item.text,
+                                      ).map((w, idx) => {
+                                        if (w.type === "added") {
+                                          return (
+                                            <ins
+                                              key={idx}
+                                              className="text-emerald-600 bg-emerald-50 border border-emerald-100 px-1 rounded font-semibold no-underline inline-block mx-0.5"
+                                            >
+                                              {w.value}
+                                            </ins>
+                                          );
+                                        }
+                                        if (w.type === "removed") {
+                                          return (
+                                            <del
+                                              key={idx}
+                                              className="text-red-400 bg-red-50 border border-red-100 px-1 rounded line-through inline-block mx-0.5"
+                                            >
+                                              {w.value}
+                                            </del>
+                                          );
+                                        }
+                                        return (
+                                          <span
+                                            key={idx}
+                                            className="text-slate-700 mx-0.5"
+                                          >
+                                            {w.value}
+                                          </span>
+                                        );
+                                      })}
+                                    </span>
+                                  ) : (
+                                    item.text
+                                  )}
                                 </Paragraph>
                                 {item.is_edited && (
-                                  <div className="text-[11px] text-amber-500 font-bold mt-1.5 flex items-center gap-1.5 bg-amber-50/50 border border-amber-100 rounded-lg px-2.5 py-1 w-fit">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                                    <span>
-                                      Đã chỉnh sửa (Gốc: "
-                                      {item.original_text || "..."}")
-                                    </span>
+                                  <div className="flex justify-end mt-2">
+                                    <div className="text-[10px] text-amber-600 font-bold flex items-center gap-1.5 bg-amber-50 border border-amber-100 rounded-lg px-2.5 py-0.5 w-fit uppercase tracking-wider">
+                                      <span>Đã chỉnh sửa</span>
+                                    </div>
                                   </div>
                                 )}
                               </div>
@@ -771,10 +674,11 @@ const TranscriptMapping = () => {
             <div className="sticky top-28">
               <div className="mb-6">
                 <Title level={5} style={{ margin: 0, fontWeight: 700 }}>
-                  Speaker Mapping
+                  Gán nhãn giọng nói
                 </Title>
                 <Text type="secondary" className="text-xs font-medium">
-                  Identify participants to improve AI analysis accuracy.
+                  Xác định danh tính người nói để tăng độ chính xác phân tích
+                  của AI.
                 </Text>
               </div>
 
@@ -784,27 +688,23 @@ const TranscriptMapping = () => {
                   const confScore = confidence[sId];
 
                   return (
-                    <Card
+                    <div
                       key={sId}
-                      className={`rounded-[28px] border-2 transition-all ${
-                        isIdentified
-                          ? "border-emerald-100 bg-emerald-50/20"
-                          : "border-slate-100 shadow-sm"
-                      }`}
-                      styles={{ body: { padding: "24px" } }}
+                      className="rounded-[12px] border-1 border-slate-100 bg-white p-5 shadow-sm transition-all"
                     >
                       <div className="flex justify-between items-start mb-4">
                         <Space>
-                          <Avatar
-                            shape="square"
-                            size="large"
-                            className="rounded-xl bg-slate-100 text-slate-400 font-bold"
-                          >
-                            {sId}
-                          </Avatar>
+                          <MemberAvatar
+                            fullName={getSpeakerName(sId)}
+                            userId={mapping[sId] || sId}
+                            size={40}
+                            style={{ borderRadius: "12px" }}
+                          />
                           <div>
                             <Text strong className="text-slate-800">
-                              Giọng nói {sId.replace("S", "")}
+                              {isIdentified
+                                ? getSpeakerName(sId)
+                                : `Giọng nói ${sId.replace("Speaker_", "").replace("S", "")}`}
                             </Text>
                             <div className="text-[10px] text-slate-400 font-bold uppercase">
                               Confidence: {confScore}%
@@ -840,20 +740,20 @@ const TranscriptMapping = () => {
                           onChange={(val) => handleMapSpeaker(sId, val)}
                           allowClear
                         >
-                          {participants.map((p) => (
-                            <Option key={p.user_id} value={p.user_id}>
+                          {companyMembers.map((m) => (
+                            <Option key={m.id} value={m.id}>
                               <Space>
-                                <Avatar
+                                <MemberAvatar
+                                  fullName={m.full_name}
+                                  userId={m.id}
                                   size="small"
-                                  src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${p.user_id}`}
                                 />
                                 <div>
                                   <div className="text-sm font-bold">
-                                    {p.name ||
-                                      `User ${p.user_id.substring(0, 6)}`}
+                                    {m.full_name}
                                   </div>
                                   <div className="text-[10px] text-slate-400">
-                                    {p.role || "Participant"}
+                                    {m.role || "Participant"}
                                   </div>
                                 </div>
                               </Space>
@@ -878,7 +778,7 @@ const TranscriptMapping = () => {
                           strokeColor={confScore > 80 ? "#10B981" : "#F59E0B"}
                         />
                       </div>
-                    </Card>
+                    </div>
                   );
                 })}
               </div>
@@ -892,24 +792,16 @@ const TranscriptMapping = () => {
         <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 p-4 z-20 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
           <div className="max-w-7xl mx-auto flex justify-between items-center">
             <div />
-            <Space>
-              <Button
-                size="large"
-                className="rounded-xl border-slate-200 font-semibold px-8 h-12"
-              >
-                Lưu bản nháp
-              </Button>
-              <Button
-                type="primary"
-                size="large"
-                loading={isSubmitting}
-                icon={<ArrowRightOutlined />}
-                className="bg-indigo-600 hover:bg-indigo-700 border-none rounded-xl font-bold px-10 h-12 shadow-lg shadow-indigo-100 flex items-center gap-2"
-                onClick={handleConfirmAndContinue}
-              >
-                Tiếp tục → Xem kết quả AI
-              </Button>
-            </Space>
+            <Button
+              type="primary"
+              size="large"
+              loading={isSubmitting}
+              icon={<ArrowRightOutlined />}
+              className="!bg-primary border-none rounded-xl font-bold px-10 h-12 shadow-lg shadow-indigo-100 flex items-center gap-2"
+              onClick={handleConfirmAndContinue}
+            >
+              Tiếp tục → Xem kết quả AI
+            </Button>
           </div>
         </div>
       )}

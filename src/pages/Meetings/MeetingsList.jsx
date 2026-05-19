@@ -1,53 +1,132 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { useDispatch, useSelector } from "react-redux";
+import { useSelector } from "react-redux";
 import {
   PlusOutlined,
-  FilterOutlined,
   ArrowRightOutlined,
-  DeleteOutlined,
-  EditOutlined,
   RedoOutlined,
-  InfoCircleOutlined,
-  LoadingOutlined,
+  SearchOutlined,
+  DownloadOutlined,
+  CalendarOutlined,
+  CheckCircleFilled,
+  ClockCircleOutlined,
+  WarningFilled,
 } from "@ant-design/icons";
 import {
   Button,
-  Avatar,
   Space,
-  Tabs,
   Typography,
   DatePicker,
   Table,
   Tag,
   Tooltip,
-  Spin,
   Empty,
+  Card,
+  Input,
+  Avatar,
+  message,
 } from "antd";
 import dayjs from "dayjs";
 import { fetchMeetingsAPI } from "../../api/meeting";
-import "./Meetings.css";
+import { getMembersAPI } from "../../api/member";
+import MemberAvatar from "../../components/MemberAvatar";
+
 const { Text, Title } = Typography;
 const { RangePicker } = DatePicker;
+
+// ── Stat Card ─────────────────────────────────────────────────────────────────
+const StatCard = ({ title, value, icon, color, suffix }) => (
+  <Card
+    size="small"
+    style={{ borderRadius: 12, border: "1px solid #f0eef9", flex: 1 }}
+    styles={{ body: { padding: "16px 20px" } }}
+  >
+    <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+      <div
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: 10,
+          background: `${color}18`,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontSize: 18,
+          color,
+        }}
+      >
+        {icon}
+      </div>
+      <div>
+        <Text
+          type="secondary"
+          style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 1 }}
+        >
+          {title}
+        </Text>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 4 }}>
+          <Title
+            level={3}
+            style={{ margin: 0, color: "#0b1c30", lineHeight: 1.2 }}
+          >
+            {value ?? "—"}
+          </Title>
+          {suffix && (
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              {suffix}
+            </Text>
+          )}
+        </div>
+      </div>
+    </div>
+  </Card>
+);
 
 const MeetingsList = () => {
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
+
   const [meetings, setMeetings] = useState([]);
+  const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  // Filter & Search states
+  const [search, setSearch] = useState("");
+  const [activeTab, setActiveTab] = useState("all");
+  const [dateRange, setDateRange] = useState(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  useEffect(() => {
+    const fetchMembers = async () => {
+      if (user?.company_id) {
+        try {
+          const res = await getMembersAPI({ company_id: user.company_id });
+          if (Array.isArray(res)) {
+            setMembers(res);
+          } else if (res && Array.isArray(res.items)) {
+            setMembers(res.items);
+          }
+        } catch (error) {
+          console.error("Failed to load members:", error);
+        }
+      }
+    };
+    fetchMembers();
+  }, [user?.company_id]);
 
   useEffect(() => {
     const loadMeetings = async () => {
       if (user?.company_id) {
         try {
           setLoading(true);
-
           const res = await fetchMeetingsAPI(user.company_id);
           if (Array.isArray(res)) {
             setMeetings(res);
           }
         } catch (error) {
           console.error("Failed to fetch meetings:", error);
+          message.error("Không thể tải danh sách cuộc họp.");
         } finally {
           setLoading(false);
         }
@@ -59,22 +138,75 @@ const MeetingsList = () => {
     loadMeetings();
   }, [user?.company_id]);
 
-  // set color cho tung status meeting
+  // Reset page when filters change
+  useEffect(() => {
+    setPage(1);
+  }, [search, activeTab, dateRange]);
+
+  const handleTab = (tab) => {
+    setActiveTab(tab);
+  };
+
+  // Status colors & translation
   const getStatusConfig = (status) => {
     const s = (status || "").toUpperCase();
     switch (s) {
       case "COMPLETED":
-        return { color: "#10B981", bg: "#ECFDF5", text: "Completed" };
+        return { tagColor: "success", text: "Hoàn thành" };
       case "PROCESSING":
       case "UPLOADED":
       case "TRANSCRIBING":
-        return { color: "#3B82F6", bg: "#EFF6FF", text: "Processing" };
+        return { tagColor: "processing", text: "Đang xử lý" };
       case "FAILED":
-        return { color: "#EF4444", bg: "#FEF2F2", text: "Failed" };
+        return { tagColor: "error", text: "Thất bại" };
       default:
-        return { color: "#64748B", bg: "#F8FAFC", text: "Draft" };
+        return { tagColor: "default", text: "Draft" };
     }
   };
+
+  // Filtered list
+  const filteredMeetings = meetings.filter((meeting) => {
+    // 1. Search text filter (title)
+    if (search && !meeting.title.toLowerCase().includes(search.toLowerCase())) {
+      return false;
+    }
+
+    // 2. Tab filter
+    if (activeTab === "completed" && meeting.status !== "completed") {
+      return false;
+    }
+    if (
+      activeTab === "processing" &&
+      !["processing", "uploaded", "transcribing"].includes(meeting.status)
+    ) {
+      return false;
+    }
+    if (activeTab === "failed" && meeting.status !== "failed") {
+      return false;
+    }
+
+    // 3. Date range filter
+    if (dateRange && dateRange[0] && dateRange[1]) {
+      const scheduledDate = dayjs(meeting.scheduled_at || meeting.created_at);
+      const start = dateRange[0].startOf("day");
+      const end = dateRange[1].endOf("day");
+      if (scheduledDate.isBefore(start) || scheduledDate.isAfter(end)) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+
+  // Stats calculation
+  const totalCount = meetings.length;
+  const completedCount = meetings.filter(
+    (m) => m.status === "completed",
+  ).length;
+  const processingCount = meetings.filter((m) =>
+    ["processing", "uploaded", "transcribing"].includes(m.status),
+  ).length;
+  const failedCount = meetings.filter((m) => m.status === "failed").length;
 
   const columns = [
     {
@@ -82,213 +214,286 @@ const MeetingsList = () => {
       key: "index",
       width: "5%",
       align: "center",
-      render: (text, record, index) => (
-        <span className="text-slate-400 font-bold text-xs">{index + 1}</span>
+      render: (_, __, index) => (
+        <span style={{ color: "#aaa7b8", fontWeight: "bold", fontSize: 13 }}>
+          {(page - 1) * pageSize + index + 1}
+        </span>
       ),
     },
     {
-      title: "MEETING",
+      title: "CUỘC HỌP",
       dataIndex: "title",
       key: "meeting",
-      width: "30%",
-      render: (text, record) => (
-        <div className="py-2">
-          <div className="font-bold text-slate-800 text-lg group-hover:text-indigo-600 transition-colors">
-            {text}
-          </div>
-          <div className="text-xs text-slate-400 font-medium mt-1">
-            {record.scheduled_at
-              ? dayjs(record.scheduled_at).format("dddd, MMM D • hh:mm A")
-              : dayjs(record.created_at).format("dddd, MMM D • hh:mm A")}
-          </div>
-        </div>
+      width: "25%",
+      sorter: (a, b) => (a.title || "").localeCompare(b.title || ""),
+      render: (text) => (
+        <Text
+          strong
+          style={{ display: "block", color: "#0b1c30", fontSize: 14 }}
+          className="group-hover:text-[#1f108e] transition-colors"
+        >
+          {text}
+        </Text>
       ),
     },
     {
-      title: "STATUS",
+      title: "THỜI GIAN",
+      key: "schedule",
+      width: "20%",
+      sorter: (a, b) => {
+        const dateA = dayjs(a.scheduled_at || a.created_at);
+        const dateB = dayjs(b.scheduled_at || b.created_at);
+        return dateA.valueOf() - dateB.valueOf();
+      },
+      render: (_, record) => (
+        <Text type="secondary" style={{ fontSize: 13, color: "#464553" }}>
+          {record.scheduled_at
+            ? dayjs(record.scheduled_at).format("dddd, DD/MM/YYYY • HH:mm")
+            : dayjs(record.created_at).format("dddd, DD/MM/YYYY • HH:mm")}
+        </Text>
+      ),
+    },
+    {
+      title: "TRẠNG THÁI",
       dataIndex: "status",
       key: "status",
-      align: "center",
       width: "15%",
+      align: "center",
+      sorter: (a, b) => (a.status || "").localeCompare(b.status || ""),
       render: (status) => {
         const config = getStatusConfig(status);
         return (
-          <div className="flex justify-center">
-            <div
-              className="px-4 py-1.5 rounded-full flex items-center gap-2 border-none"
-              style={{ backgroundColor: config.bg }}
-            >
-              <div
-                className="w-1.5 h-1.5 rounded-full"
-                style={{ backgroundColor: config.color }}
-              />
-              <span
-                className="text-[11px] font-bold"
-                style={{ color: config.color }}
-              >
-                {config.text}
-              </span>
-            </div>
+          <Tag
+            color={config.tagColor}
+            style={{ borderRadius: 20, fontWeight: 600, padding: "4px 12px" }}
+          >
+            {config.text}
+          </Tag>
+        );
+      },
+    },
+    {
+      title: "THÀNH VIÊN THAM GIA",
+      dataIndex: "participants",
+      key: "participants",
+      width: "15%",
+      align: "center",
+      render: (participants) => {
+        return (
+          <div style={{ display: "flex", justifyContent: "center" }}>
+            <Avatar.Group maxCount={3} size="medium">
+              {(participants || []).map((p, i) => {
+                const member = members.find(
+                  (m) => m.id === p.user_id || m.account_id === p.user_id,
+                );
+                return (
+                  <Tooltip
+                    title={member ? member.full_name : `User: ${p.user_id}`}
+                    key={i}
+                  >
+                    <MemberAvatar
+                      fullName={member ? member.full_name : undefined}
+                      userId={p.user_id}
+                      size={32}
+                    />
+                  </Tooltip>
+                );
+              })}
+            </Avatar.Group>
           </div>
         );
       },
     },
     {
-      title: "PARTICIPANTS",
-      dataIndex: "participants",
-      key: "participants",
-      align: "center",
-      width: "15%",
-      render: (participants) => (
-        <div className="flex justify-center">
-          <Avatar.Group maxCount={3} size="medium">
-            {(participants || []).map((p, i) => (
-              <Tooltip title={`User: ${p.user_id}`} key={i}>
-                <Avatar
-                  src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${p.user_id}`}
-                />
-              </Tooltip>
-            ))}
-          </Avatar.Group>
-        </div>
-      ),
-    },
-    {
-      title: "ACTIONS",
+      title: "HÀNH ĐỘNG",
       key: "actions",
-      align: "right",
-      width: "10%",
+      align: "center",
+      width: "20%",
       render: (_, record) => (
-        <div
-          className="flex justify-end gap-2"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <Space size={4} onClick={(e) => e.stopPropagation()} style={{ width: '100%', justifyContent: 'center' }}>
           {record.status === "FAILED" ? (
-            <Button
-              type="text"
-              icon={<RedoOutlined />}
-              className="text-slate-400 hover:text-indigo-600 font-bold text-xs"
-            >
-              Retry
-            </Button>
+            <Tooltip title="Thử lại">
+              <Button
+                type="text"
+                size="small"
+                icon={<RedoOutlined />}
+                style={{ color: "#1f108e" }}
+              />
+            </Tooltip>
           ) : (
-            <Button
-              type="text"
-              icon={<ArrowRightOutlined className="text-indigo-600 text-xl" />}
-              onClick={() => navigate(`/meetings/${record.id}`)}
-            />
+            <Tooltip title="Chi tiết cuộc họp">
+              <Button
+                type="text"
+                size="small"
+                icon={<ArrowRightOutlined />}
+                style={{ color: "#1f108e" }}
+                onClick={() => navigate(`/meetings/${record.id}`)}
+              />
+            </Tooltip>
           )}
-          <Button
-            type="text"
-            icon={
-              <DeleteOutlined className="text-slate-200 hover:text-red-500 text-xl" />
-            }
-          />
-        </div>
+        </Space>
       ),
     },
   ];
 
   return (
-    <div className="p-8 max-w-7xl mx-auto min-h-screen bg-[#F8FAFC]">
-      {/* Header Section */}
-      <div className="flex justify-between items-center mb-8">
+    <div style={{ padding: "24px", background: "#f8f7ff", minHeight: "100vh" }}>
+      {/* Header */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "flex-start",
+          justifyContent: "space-between",
+          marginBottom: 24,
+        }}
+      >
         <div>
-          <Title
-            level={1}
-            style={{
-              margin: 0,
-              fontWeight: 900,
-              color: "#1E293B",
-              letterSpacing: "-1px",
-            }}
-          >
-            Meeting History
+          <Title level={2} style={{ margin: 0, color: "#0b1c30" }}>
+            Danh sách cuộc họp
           </Title>
-          <Text className="text-slate-500 font-medium text-base">
-            Manage and review your AI-enhanced session insights.
+          <Text type="secondary">
+            Quản lý và xem lại thông tin chi tiết các cuộc họp của doanh nghiệp.
           </Text>
         </div>
         <Button
           type="primary"
-          size="large"
           icon={<PlusOutlined />}
+          size="large"
           onClick={() => navigate("/meetings/new")}
-          className="bg-[#4F46E5] h-12 px-8 rounded-2xl flex items-center border-none shadow-lg shadow-indigo-200 font-bold hover:scale-105 transition-transform"
+          style={{
+            background: "#1f108e",
+            borderColor: "#1f108e",
+            borderRadius: 10,
+            fontWeight: 600,
+            height: 44,
+          }}
         >
-          Create New Meeting
+          Tạo cuộc họp mới
         </Button>
       </div>
 
-      {/* Filter Bar */}
-      <div className="bg-white rounded-[24px] p-2 mb-8 shadow-sm border border-slate-100 flex items-center justify-between">
-        <Tabs
-          defaultActiveKey="all"
-          className="meeting-list-tabs ml-4"
-          items={[
-            { key: "all", label: "All" },
-            { key: "completed", label: "Completed" },
-            { key: "processing", label: "Processing" },
-            { key: "draft", label: "Draft" },
-          ]}
+      {/* Stats */}
+      <div style={{ display: "flex", gap: 16, marginBottom: 24 }}>
+        <StatCard
+          title="Tổng cuộc họp"
+          value={totalCount}
+          icon={<CalendarOutlined />}
+          color="#1f108e"
         />
-        <Space size="middle" className="pr-4">
-          <RangePicker
-            className="rounded-xl border-slate-100 bg-slate-50 h-10"
-            placeholder={["Oct 12, 2023", "Oct 19, 2023"]}
-          />
-          <Button
-            icon={<FilterOutlined />}
-            className="rounded-xl border-slate-100 bg-slate-50 h-10 w-10 flex items-center justify-center"
-          />
-        </Space>
+        <StatCard
+          title="Đã hoàn thành"
+          value={completedCount}
+          icon={<CheckCircleFilled />}
+          color="#16a34a"
+        />
+        <StatCard
+          title="Đang xử lý"
+          value={processingCount}
+          icon={<ClockCircleOutlined />}
+          color="#0052CC"
+        />
+        <StatCard
+          title="Phân tích lỗi"
+          value={failedCount}
+          icon={<WarningFilled />}
+          color="#d97706"
+        />
       </div>
 
-      {/* Meeting Table */}
-      <div className="meeting-table-container">
+      {/* Table Card */}
+      <Card
+        style={{ borderRadius: 16, border: "1px solid #f0eef9" }}
+        styles={{ body: { padding: 0 } }}
+      >
+        {/* Toolbar */}
+        <div
+          style={{
+            padding: "16px 20px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            borderBottom: "1px solid #f0eef9",
+          }}
+        >
+          <Space wrap>
+            <Input
+              placeholder="Tìm kiếm cuộc họp..."
+              prefix={<SearchOutlined style={{ color: "#aaa7b8" }} />}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              allowClear
+              style={{ width: 260, borderRadius: 8 }}
+            />
+            <RangePicker
+              value={dateRange}
+              onChange={setDateRange}
+              placeholder={["Từ ngày", "Đến ngày"]}
+              style={{ borderRadius: 8 }}
+            />
+          </Space>
+          <Tooltip title="Xuất danh sách">
+            <Button icon={<DownloadOutlined />} style={{ borderRadius: 8 }}>
+              Xuất
+            </Button>
+          </Tooltip>
+        </div>
+
+        {/* Tabs */}
+        <div style={{ padding: "12px 20px 0", display: "flex", gap: 8 }}>
+          {[
+            { key: "all", label: "Tất cả" },
+            { key: "completed", label: "Đã hoàn thành" },
+            { key: "processing", label: "Đang xử lý" },
+            { key: "failed", label: "Lỗi" },
+          ].map(({ key, label }) => (
+            <button
+              key={key}
+              onClick={() => handleTab(key)}
+              style={{
+                padding: "6px 16px",
+                borderRadius: 20,
+                border: "none",
+                cursor: "pointer",
+                fontSize: 13,
+                fontWeight: 500,
+                background: activeTab === key ? "#1f108e" : "transparent",
+                color: activeTab === key ? "white" : "#777584",
+                transition: "all 0.2s",
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {/* Table */}
         <Table
           columns={columns}
-          dataSource={meetings}
+          dataSource={filteredMeetings}
           rowKey="id"
           loading={loading}
+          style={{ padding: "8px 0" }}
           locale={{
-            emptyText: loading ? (
-              <Spin
-                indicator={<LoadingOutlined style={{ fontSize: 24 }} spin />}
-              />
-            ) : (
-              <Empty description="No meetings found" />
-            ),
+            emptyText: <Empty description="Không tìm thấy cuộc họp nào" />,
           }}
           pagination={{
-            position: ["bottomRight"],
-            defaultPageSize: 10,
-            showSizeChanger: false,
-            className: "meeting-pagination-custom py-6",
-            itemRender: (current, type, originalElement) => {
-              if (type === "page") {
-                return (
-                  <div className="px-2 py-1 font-bold text-xs">{current}</div>
-                );
-              }
-              return originalElement;
+            current: page,
+            pageSize,
+            total: filteredMeetings.length,
+            onChange: (p, ps) => {
+              setPage(p);
+              setPageSize(ps);
             },
+            showSizeChanger: true,
+            className: "meeting-pagination-custom py-6",
           }}
           onRow={(record) => ({
             onClick: () => navigate(`/meetings/${record.id}`),
             className: "cursor-pointer group",
           })}
-          className="custom-premium-table"
         />
-      </div>
-
-      {/* Pagination Summary */}
-      {!loading && meetings.length > 0 && (
-        <div className="mt-4 px-4 text-slate-400 text-xs font-bold">
-          Showing <span className="text-slate-800">{meetings.length}</span>{" "}
-          meetings
-        </div>
-      )}
+      </Card>
     </div>
   );
 };
