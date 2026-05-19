@@ -1,5 +1,5 @@
 import axios from "./axios";
 
-export const getMembersAPI = () => {
-  return axios.get("/members");
+export const getMembersAPI = (params) => {
+  return axios.get("/members", { params });
 };

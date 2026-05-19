@@ -4,6 +4,10 @@ import { useSelector } from "react-redux";
 import { getMembersAPI } from "../../api/member";
 import { createMeetingAPI } from "../../api/meeting";
 import {
+  getCompanyTrelloBoardsAPI,
+  fetchCompanyInfoAPI,
+} from "../../api/company";
+import {
   ArrowLeftOutlined,
   CloudUploadOutlined,
   CheckCircleFilled,
@@ -33,9 +37,11 @@ import {
   Space,
   Typography,
   message,
+  Form,
 } from "antd";
 import dayjs from "dayjs";
 import MeetingSteps from "../../components/MeetingSteps";
+import MemberAvatar from "../../components/MemberAvatar";
 import "./Meetings.css";
 
 const { Option } = Select;
@@ -43,10 +49,26 @@ const { Title, Paragraph, Text } = Typography;
 
 const NewMeeting = () => {
   const navigate = useNavigate();
+  const [form] = Form.useForm();
   const [currentStep, setCurrentStep] = useState(0);
   const [fileList, setFileList] = useState([]);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [previewUrl, setPreviewUrl] = useState(null);
+
+  // Tạo và dọn dẹp preview URL cho file ghi âm/ghi hình đã chọn
+  useEffect(() => {
+    if (fileList.length > 0) {
+      const fileObj = fileList[0].originFileObj || fileList[0];
+      if (fileObj instanceof File) {
+        const url = URL.createObjectURL(fileObj);
+        setPreviewUrl(url);
+        return () => URL.revokeObjectURL(url);
+      }
+    }
+    setPreviewUrl(null);
+  }, [fileList]);
 
   const { user } = useSelector((state) => state.auth);
   const [participants, setParticipants] = useState([]);
@@ -73,32 +95,95 @@ const NewMeeting = () => {
   // call member api
   useEffect(() => {
     const fetchMembers = async () => {
+      const activeCompanyId = user?.company_id || user?.companyId;
+      if (!activeCompanyId) return;
       try {
-        const res = await getMembersAPI();
+        const res = await getMembersAPI({ company_id: activeCompanyId });
         if (Array.isArray(res)) {
           setParticipants(res);
+        } else if (res && Array.isArray(res.items)) {
+          setParticipants(res.items);
         }
       } catch (error) {
         console.error("Failed to load members:", error);
       }
     };
     fetchMembers();
-  }, []);
+  }, [user]);
 
-  const mockTrelloBoards = [
-    { id: "b1", name: "Dự án Phát triển App" },
-    { id: "b2", name: "Kế hoạch Marketing Q3" },
-  ];
+  // Đồng bộ thông tin meetingData sang Form của Ant Design
+  useEffect(() => {
+    form.setFieldsValue({
+      title: meetingData.title,
+      date: meetingData.date,
+      time: meetingData.time,
+      participants: meetingData.participant_user_ids,
+      trello_board: meetingData.trello_board_id,
+      trello_list: meetingData.trello_list_id,
+    });
+  }, [meetingData, form]);
 
-  const mockTrelloLists = {
-    b1: [
-      { id: "l1", name: "Cần làm" },
-      { id: "l2", name: "Đang làm" },
-    ],
-    b2: [
-      { id: "l3", name: "Ý tưởng" },
-      { id: "l4", name: "Đã duyệt" },
-    ],
+  const [trelloBoards, setTrelloBoards] = useState([]);
+  const [trelloLists, setTrelloLists] = useState([]);
+  const [trelloKeys, setTrelloKeys] = useState(null);
+
+  // fetch trello boards and keys
+  useEffect(() => {
+    const loadTrelloData = async () => {
+      const activeCompanyId = user?.company_id || user?.companyId;
+      if (!activeCompanyId) return;
+      try {
+        // 1. Get saved Trello boards
+        const boards = await getCompanyTrelloBoardsAPI(activeCompanyId);
+        if (Array.isArray(boards)) {
+          setTrelloBoards(boards);
+        }
+
+        // 2. Get company keys for direct Trello API fetch for lists
+        const company = await fetchCompanyInfoAPI(activeCompanyId);
+        if (company) {
+          setTrelloKeys({
+            apiKey: company.trello_api_key,
+            token: company.trello_token,
+          });
+        }
+      } catch (error) {
+        console.error("Failed to load Trello data:", error);
+      }
+    };
+    loadTrelloData();
+  }, [user]);
+
+  const handleBoardChange = async (boardTrelloId) => {
+    // find board name
+    const board = trelloBoards.find((b) => b.trello_board_id === boardTrelloId);
+    setMeetingData((prev) => ({
+      ...prev,
+      trello_board_id: boardTrelloId,
+      trello_board_name: board ? board.name : "",
+      trello_list_id: null,
+    }));
+    setTrelloLists([]);
+    form.setFieldsValue({
+      trello_board: boardTrelloId,
+      trello_list: null,
+    });
+
+    if (!boardTrelloId || !trelloKeys?.apiKey || !trelloKeys?.token) return;
+
+    try {
+      const res = await fetch(
+        `https://api.trello.com/1/boards/${boardTrelloId}/lists?key=${trelloKeys.apiKey}&token=${trelloKeys.token}`,
+      );
+      if (res.ok) {
+        const data = await res.json();
+        setTrelloLists(data); // returns list of { id, name }
+      } else {
+        console.error("Failed to fetch lists from Trello:", res.statusText);
+      }
+    } catch (error) {
+      console.error("Error fetching Trello lists:", error);
+    }
   };
 
   const handleUpload = ({ file, onSuccess }) => {
@@ -109,7 +194,11 @@ const NewMeeting = () => {
 
   // chi cho phep chon 1 file
   const onFileChange = (info) => {
-    setFileList(info.fileList.slice(-1));
+    const list = info.fileList.slice(-1);
+    setFileList(list);
+    if (list.length > 0) {
+      setErrors((prev) => ({ ...prev, file: false }));
+    }
   };
 
   // Xoa file da chon va reset cac trang thai upload
@@ -121,10 +210,13 @@ const NewMeeting = () => {
 
   // Xu ly gui thong tin va file cuoc hop len server
   const handleProceed = async () => {
-    if (!fileList.length || !meetingData.title || !meetingData.company_id) {
-      message.error("Vui lòng điền tiêu đề và chọn file cuộc họp!");
+    if (!fileList.length) {
+      setErrors({ file: true });
+      message.error("Vui lòng chọn hoặc kéo thả file ghi âm cuộc họp!");
       return;
     }
+
+    setErrors({});
 
     setIsUploading(true);
     setUploadProgress(0);
@@ -196,11 +288,11 @@ const NewMeeting = () => {
               className="border-none bg-slate-50"
             />
             <div>
-              <Title level={4} style={{ margin: 0, fontWeight: 800 }}>
+              <Title level={4} style={{ margin: 0, fontWeight: 700 }}>
                 Tạo cuộc họp mới
               </Title>
               <Text type="secondary" className="text-xs">
-                Bước 0: Tải lên và nhập thông tin cơ bản
+                Bước 1: Tải lên và nhập thông tin cuộc họp
               </Text>
             </div>
           </div>
@@ -208,9 +300,9 @@ const NewMeeting = () => {
             <Button
               type="primary"
               icon={<ArrowRightOutlined />}
-              className="bg-indigo-600 border-none px-6"
-              onClick={handleProceed}
-              disabled={fileList.length === 0 || !meetingData.title}
+              className="!bg-primary border-none px-6 hover:scale-105 transition-transform"
+              onClick={() => form.submit()}
+              loading={isUploading}
             >
               Tiếp tục
             </Button>
@@ -219,186 +311,286 @@ const NewMeeting = () => {
       </div>
 
       {/* Steps */}
-      <div className="max-w-4xl mx-auto mb-12 mt-4 px-4">
+      <div className="max-w-6xl mx-auto mb-12 mt-4 px-4">
         <MeetingSteps current={0} loadingStep={isUploading ? 1 : null} />
       </div>
 
       <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left Column: Form Info */}
         <div className="lg:col-span-1 space-y-6">
-          <div className="bg-white rounded-3xl p-8 border border-slate-100 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2">
-              <InfoCircleOutlined className="text-indigo-500" /> General
-              Information
-            </h2>
+          <Form
+            form={form}
+            layout="vertical"
+            requiredMark={false}
+            validateTrigger={["onChange", "onBlur"]}
+            onFinish={handleProceed}
+            className="space-y-6"
+          >
+            {/* General Info Card */}
+            <div className="bg-white rounded-[12px] p-5 border border-slate-100 shadow-sm">
+              <h2 className="font-bold !text-primary text-slate-800 mb-6 flex items-center gap-2">
+                <InfoCircleOutlined className="!text-primary" /> General
+                Information
+              </h2>
 
-            <div className="space-y-5">
-              <div>
-                <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-2">
-                  Meeting Title
-                </label>
-                <Input
-                  placeholder="e.g. Q3 Strategic Planning"
-                  className="h-12 rounded-xl border-slate-200"
-                  value={meetingData.title}
-                  onChange={(e) =>
-                    setMeetingData({ ...meetingData, title: e.target.value })
-                  }
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-4">
                 <div>
-                  <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-2">
-                    Date
+                  <label className="block text-[11px] font-bold tracking-widest mb-2">
+                    Meeting Title
                   </label>
-                  <DatePicker
-                    className="w-full h-12 rounded-xl border-slate-200"
-                    value={meetingData.date}
-                    onChange={(val) =>
-                      setMeetingData({ ...meetingData, date: val })
-                    }
-                  />
+                  <Form.Item
+                    name="title"
+                    rules={[
+                      {
+                        required: true,
+                        message: "Vui lòng nhập tiêu đề cuộc họp!",
+                      },
+                    ]}
+                    style={{ marginBottom: 0 }}
+                  >
+                    <Input
+                      placeholder="e.g. BHTV Corp"
+                      className="h-12 rounded-xl border-slate-200"
+                      value={meetingData.title}
+                      onChange={(e) => {
+                        setMeetingData({
+                          ...meetingData,
+                          title: e.target.value,
+                        });
+                        form.setFieldsValue({ title: e.target.value });
+                      }}
+                    />
+                  </Form.Item>
                 </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[11px] font-bold tracking-widest mb-2">
+                      Date
+                    </label>
+                    <Form.Item
+                      name="date"
+                      rules={[
+                        { required: true, message: "Vui lòng chọn ngày!" },
+                      ]}
+                      style={{ marginBottom: 0 }}
+                    >
+                      <DatePicker
+                        className="w-full h-12 rounded-xl border-slate-200"
+                        value={meetingData.date}
+                        onChange={(val) => {
+                          setMeetingData({ ...meetingData, date: val });
+                          form.setFieldsValue({ date: val });
+                        }}
+                      />
+                    </Form.Item>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold tracking-widest mb-2">
+                      Time
+                    </label>
+                    <Form.Item
+                      name="time"
+                      rules={[
+                        { required: true, message: "Vui lòng chọn giờ!" },
+                      ]}
+                      style={{ marginBottom: 0 }}
+                    >
+                      <TimePicker
+                        className="w-full h-12 rounded-xl border-slate-200"
+                        format="HH:mm"
+                        value={meetingData.time}
+                        onChange={(val) => {
+                          setMeetingData({ ...meetingData, time: val });
+                          form.setFieldsValue({ time: val });
+                        }}
+                      />
+                    </Form.Item>
+                  </div>
+                </div>
+
                 <div>
-                  <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-2">
-                    Time
+                  <label className="block text-[11px] font-bold tracking-widest mb-2">
+                    Language
                   </label>
-                  <TimePicker
-                    className="w-full h-12 rounded-xl border-slate-200"
-                    format="HH:mm"
-                    value={meetingData.time}
+                  <Select
+                    defaultValue="vi"
+                    className="w-full h-12 custom-select"
                     onChange={(val) =>
-                      setMeetingData({ ...meetingData, time: val })
+                      setMeetingData({ ...meetingData, language_code: val })
                     }
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-2">
-                  Language
-                </label>
-                <Select
-                  defaultValue="vi"
-                  className="w-full h-12 custom-select"
-                  onChange={(val) =>
-                    setMeetingData({ ...meetingData, language_code: val })
-                  }
-                >
-                  <Option value="vi">
-                    <Space>
-                      <GlobalOutlined /> Tiếng Việt
-                    </Space>
-                  </Option>
-                  <Option value="en">
-                    <Space>
-                      <GlobalOutlined /> English
-                    </Space>
-                  </Option>
-                </Select>
-              </div>
-
-              <Divider className="my-2" />
-
-              <div>
-                <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-2">
-                  Participants
-                </label>
-                <Select
-                  mode="multiple"
-                  placeholder="Select members"
-                  className="w-full custom-select-multi"
-                  style={{ minHeight: "48px" }}
-                  onChange={(ids) =>
-                    setMeetingData({
-                      ...meetingData,
-                      participant_user_ids: ids,
-                    })
-                  }
-                >
-                  {participants.map((p) => (
-                    <Option key={p.account_id} value={p.account_id}>
+                  >
+                    <Option value="vi">
                       <Space>
-                        <Avatar
-                          size="small"
-                          src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${p.account_id}`}
-                        />
-                        {p.full_name || p.account_id}
+                        <GlobalOutlined /> Tiếng Việt
                       </Space>
                     </Option>
-                  ))}
-                </Select>
+                    <Option value="en">
+                      <Space>
+                        <GlobalOutlined /> English
+                      </Space>
+                    </Option>
+                  </Select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold tracking-widest mb-2">
+                    Participants
+                  </label>
+                  <Form.Item
+                    name="participants"
+                    rules={[
+                      {
+                        required: true,
+                        message: "Vui lòng chọn thành viên tham gia cuộc họp!",
+                      },
+                    ]}
+                    style={{ marginBottom: 0 }}
+                  >
+                    <Select
+                      mode="multiple"
+                      placeholder="Select members"
+                      className="w-full custom-select-multi"
+                      style={{ minHeight: "48px" }}
+                      onChange={(ids) => {
+                        setMeetingData({
+                          ...meetingData,
+                          participant_user_ids: ids,
+                        });
+                        form.setFieldsValue({ participants: ids });
+                      }}
+                    >
+                      {participants.map((p) => (
+                        <Option key={p.id} value={p.id}>
+                          <Space>
+                            <MemberAvatar
+                              fullName={p.full_name}
+                              userId={p.id}
+                              size="small"
+                            />
+                            {p.full_name || p.id}
+                          </Space>
+                        </Option>
+                      ))}
+                    </Select>
+                  </Form.Item>
+                </div>
+
+                <Divider className="my-3 !border-slate-100" />
+
+                <div>
+                  <h3 className="!text-primary font-bold text-sm text-slate-800 mb-3 flex items-center gap-2">
+                    <LinkOutlined className="!text-primary" /> Trello
+                    Integration
+                  </h3>
+                  <div className="space-y-3">
+                    <Form.Item
+                      name="trello_board"
+                      rules={[
+                        {
+                          required: true,
+                          message: "Vui lòng chọn Trello Board!",
+                        },
+                      ]}
+                      style={{ marginBottom: "8px" }}
+                    >
+                      <Select
+                        placeholder="Select Board"
+                        className="w-full h-11 custom-select"
+                        value={meetingData.trello_board_id || undefined}
+                        onChange={(val) => {
+                          handleBoardChange(val);
+                          form.setFieldsValue({
+                            trello_board: val,
+                            trello_list: null,
+                          });
+                        }}
+                      >
+                        {trelloBoards.map((b) => (
+                          <Option
+                            key={b.trello_board_id}
+                            value={b.trello_board_id}
+                          >
+                            {b.name}
+                          </Option>
+                        ))}
+                      </Select>
+                    </Form.Item>
+
+                    <Form.Item
+                      name="trello_list"
+                      rules={[
+                        {
+                          required: true,
+                          message: "Vui lòng chọn Trello List!",
+                        },
+                      ]}
+                      style={{ marginBottom: 0 }}
+                    >
+                      <Select
+                        placeholder="Select List"
+                        className="w-full h-11 custom-select"
+                        disabled={
+                          !meetingData.trello_board_id ||
+                          trelloLists.length === 0
+                        }
+                        value={meetingData.trello_list_id || undefined}
+                        onChange={(val) => {
+                          setMeetingData((prev) => ({
+                            ...prev,
+                            trello_list_id: val,
+                          }));
+                          form.setFieldsValue({ trello_list: val });
+                        }}
+                      >
+                        {trelloLists.map((l) => (
+                          <Option key={l.id} value={l.id}>
+                            {l.name}
+                          </Option>
+                        ))}
+                      </Select>
+                    </Form.Item>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-
-          {/* Trello Integration Card */}
-          <div className="bg-white rounded-3xl p-8 border border-slate-100 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-800 mb-6 flex items-center gap-2">
-              <LinkOutlined className="text-blue-500" /> Trello Integration
-            </h2>
-            <div className="space-y-4">
-              <Select
-                placeholder="Select Board"
-                className="w-full h-11 custom-select"
-                onChange={(val) => {
-                  const board = mockTrelloBoards.find((b) => b.id === val);
-                  setMeetingData({
-                    ...meetingData,
-                    trello_board_id: val,
-                    trello_board_name: board ? board.name : "",
-                    trello_list_id: null,
-                  });
-                }}
-              >
-                {mockTrelloBoards.map((b) => (
-                  <Option key={b.id} value={b.id}>
-                    {b.name}
-                  </Option>
-                ))}
-              </Select>
-              <Select
-                placeholder="Select List"
-                className="w-full h-11 custom-select"
-                disabled={!meetingData.trello_board_id}
-                value={meetingData.trello_list_id}
-                onChange={(val) =>
-                  setMeetingData({ ...meetingData, trello_list_id: val })
-                }
-              >
-                {meetingData.trello_board_id &&
-                  mockTrelloLists[meetingData.trello_board_id].map((l) => (
-                    <Option key={l.id} value={l.id}>
-                      {l.name}
-                    </Option>
-                  ))}
-              </Select>
-            </div>
-          </div>
+          </Form>
         </div>
 
         {/* Right Column: Upload Area */}
         <div className="lg:col-span-2">
-          <div className="bg-white rounded-3xl p-1 border-2 border-dashed border-slate-200 h-full min-h-[500px] flex flex-col items-center justify-center bg-slate-50/30">
+          <div
+            className={`bg-white rounded-3xl p-1 border-2 border-dashed h-full min-h-[500px] flex flex-col items-center justify-center transition-all ${
+              errors.file
+                ? "border-red-400 bg-red-50/5 shadow-md shadow-red-100/50"
+                : "border-slate-200 bg-slate-50/30"
+            }`}
+          >
             {!fileList.length ? (
               <div className="text-center p-12">
-                <div className="w-24 h-24 bg-indigo-50 rounded-full flex items-center justify-center mx-auto mb-8 shadow-inner">
-                  <CloudUploadOutlined className="text-4xl text-indigo-500" />
+                <div
+                  className={`w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-8 shadow-inner transition-colors ${
+                    errors.file
+                      ? "bg-red-50 text-red-500"
+                      : "bg-indigo-50 text-indigo-500"
+                  }`}
+                >
+                  <CloudUploadOutlined className="text-4xl" />
                 </div>
-                <h3 className="text-2xl font-black text-slate-800 mb-3 tracking-tight">
+                <h3 className="text-lg font-black text-slate-800 mb-3 tracking-tight">
                   Upload meeting recording
                 </h3>
-                <p className="text-slate-500 mb-10 max-w-sm mx-auto font-medium">
+                <p className="text-slate-500 mb-10 max-w-sm mx-auto">
                   Supported formats:{" "}
-                  <span className="text-indigo-600">
-                    .mp4, .mp3, .webm, .wav
-                  </span>
+                  <span className="text-primary">.mp4, .mp3, .webm, .wav</span>
                   . <br />
                   Maximum file size:{" "}
-                  <span className="text-red-500 font-bold">45MB</span> (Backend
-                  limit).
+                  <span className="text-red-500 font-bold">45MB</span>
                 </p>
+                {errors.file && (
+                  <div className="text-red-500 font-bold text-sm mb-6 animate-pulse">
+                    * Vui lòng chọn hoặc kéo thả file ghi âm cuộc họp!
+                  </div>
+                )}
                 <Upload
                   customRequest={handleUpload}
                   fileList={fileList}
@@ -409,7 +601,7 @@ const NewMeeting = () => {
                   <Button
                     type="primary"
                     icon={<PaperClipOutlined />}
-                    className="bg-[#1F108E] h-14 px-10 rounded-2xl border-none shadow-xl shadow-indigo-100 font-bold text-lg hover:scale-105 transition-transform"
+                    className="!bg-primary h-14 px-10 rounded-2xl border-none shadow-xl shadow-indigo-100 font-bold text-lg hover:scale-105 transition-transform"
                   >
                     Select Local File
                   </Button>
@@ -417,21 +609,20 @@ const NewMeeting = () => {
               </div>
             ) : (
               <div className="w-full max-w-xl p-8">
-                <div className="bg-white rounded-[32px] p-8 border border-indigo-100 shadow-xl relative overflow-hidden">
-                  <div className="absolute top-0 left-0 w-2 h-full bg-indigo-600" />
-                  <div className="flex items-center gap-6 mb-6">
-                    <div className="w-16 h-16 bg-indigo-50 rounded-2xl flex items-center justify-center text-indigo-500 text-2xl shadow-sm">
+                <div className="relative overflow-hidden">
+                  <div className="flex items-center gap-4 bg-slate-50 rounded-2xl p-4 border border-slate-100">
+                    <div className="w-12 h-12 bg-white rounded-xl flex items-center justify-center text-primary text-lg shadow-sm">
                       <PaperClipOutlined />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <h4 className="font-black text-slate-800 text-lg truncate mb-1">
+                      <h4 className="font-bold text-slate-800 text-base truncate mb-1">
                         {fileList[0].name}
                       </h4>
                       <div className="flex items-center gap-3">
                         <span className="px-2 py-0.5 bg-slate-100 text-slate-500 rounded text-[10px] font-bold uppercase tracking-wider">
                           {(fileList[0].size / (1024 * 1024)).toFixed(1)} MB
                         </span>
-                        <span className="text-xs font-bold text-indigo-500">
+                        <span className="text-xs font-bold text-primary">
                           {isUploading
                             ? "UPLOADING..."
                             : "READY FOR AI ANALYSIS"}
@@ -449,35 +640,50 @@ const NewMeeting = () => {
                     )}
                   </div>
 
+                  {/* Media Preview Player */}
+                  {previewUrl && !isUploading && (
+                    <div className="mt-4 pt-4 border-t border-slate-100">
+                      <div className="text-[10px] font-bold !text-slate-400 uppercase tracking-widest mb-3">
+                        File Preview
+                      </div>
+                      {fileList[0]?.name?.toLowerCase().endsWith(".mp4") ||
+                      fileList[0]?.name?.toLowerCase().endsWith(".webm") ? (
+                        <video
+                          src={previewUrl}
+                          controls
+                          className="w-full rounded-2xl border border-slate-200 bg-slate-950 max-h-[220px] shadow-inner"
+                        />
+                      ) : (
+                        <audio
+                          src={previewUrl}
+                          controls
+                          className="w-full rounded-xl"
+                          style={{ outline: "none" }}
+                        />
+                      )}
+                    </div>
+                  )}
+
                   {isUploading && (
-                    <div className="mt-8">
+                    <div className="mt-6">
                       <Progress
                         percent={uploadProgress}
-                        strokeColor={{ "0%": "#4F46E5", "100%": "#06B6D4" }}
+                        strokeColor="#4338ca"
                         trailColor="#F1F5F9"
                         showInfo={false}
-                        strokeWidth={10}
-                        className="mb-3"
+                        strokeWidth={8}
+                        className="mb-2"
                       />
                       <div className="flex justify-between items-center">
-                        <span className="text-sm font-black text-indigo-600 tracking-tight">
+                        <span className="text-xs font-bold text-primary tracking-tight">
                           {uploadProgress}% COMPLETE
                         </span>
-                        <span className="text-xs font-bold text-slate-400 bg-slate-100 px-2 py-1 rounded-lg">
+                        <span className="text-xs font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-lg">
                           ~15s left
                         </span>
                       </div>
                     </div>
                   )}
-                </div>
-
-                <div className="mt-8 p-6 bg-amber-50 rounded-2xl border border-amber-100 flex items-start gap-4">
-                  <BulbOutlined className="text-amber-500 text-xl mt-1" />
-                  <p className="text-sm text-amber-800 font-medium">
-                    <span className="font-bold">Pro Tip:</span> Dữ liệu sẽ được
-                    lưu trữ bảo mật trên Supabase. Sau khi hoàn tất, AI sẽ tự
-                    động phân tích và tạo tóm tắt cho bạn.
-                  </p>
                 </div>
               </div>
             )}
@@ -497,15 +703,12 @@ const NewMeeting = () => {
         </Button>
 
         <div className="flex items-center gap-4 w-full sm:w-auto">
-          <Button className="flex-1 sm:flex-none h-14 px-10 rounded-2xl border-2 border-slate-200 text-slate-600 font-bold hover:border-indigo-400 hover:text-indigo-600 transition-all">
-            Save as Draft
-          </Button>
           <Button
             type="primary"
             disabled={!fileList.length || isUploading || !meetingData.title}
             loading={isUploading}
             onClick={handleProceed}
-            className="flex-1 sm:flex-none h-14 px-10 rounded-2xl bg-[#1F108E] border-none shadow-xl shadow-indigo-100 font-bold flex items-center justify-center gap-2"
+            className="flex-1 sm:flex-none h-14 px-10 rounded-2xl !bg-primary border-none shadow-xl shadow-indigo-100 font-bold flex items-center justify-center gap-2"
           >
             Proceed to Analysis {!isUploading && <ArrowRightOutlined />}
           </Button>

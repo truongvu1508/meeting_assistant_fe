@@ -12,6 +12,7 @@ import {
   TeamOutlined, AudioOutlined, RobotOutlined,
 } from '@ant-design/icons';
 import { getAllMembersAPI } from '../../api/company';
+import MemberAvatar from '../../components/MemberAvatar';
 
 const { Title, Text } = Typography;
 
@@ -67,7 +68,8 @@ const StatCard = ({ title, value, icon, color, suffix }) => (
 // ── Main Component ────────────────────────────────────────────────────────────
 const MembersList = () => {
   const navigate  = useNavigate();
-  const { companyId } = useSelector((state) => state.auth);
+  const { user, companyId } = useSelector((state) => state.auth);
+  const activeCompanyId = companyId || user?.company_id || user?.companyId;
 
   const [members,     setMembers]     = useState([]);
   const [total,       setTotal]       = useState(0);
@@ -85,9 +87,9 @@ const MembersList = () => {
       const params = {
         page,
         page_size: pageSize,
-        ...(companyId  && { company_id: companyId }),
-        ...(search     && { search }),
-        ...(roleFilter && { role: roleFilter }),
+        ...(activeCompanyId  && { company_id: activeCompanyId }),
+        ...(search           && { search }),
+        ...(roleFilter       && { role: roleFilter }),
       };
       const res = await getAllMembersAPI(params);
       console.log(res);
@@ -98,7 +100,7 @@ const MembersList = () => {
     } finally {
       setLoading(false);
     }
-  }, [page, pageSize, search, roleFilter, companyId]);
+  }, [page, pageSize, search, roleFilter, activeCompanyId]);
 
   useEffect(() => { fetchMembers(); }, [fetchMembers]);
 
@@ -123,17 +125,13 @@ const MembersList = () => {
       title: 'HỌ TÊN & EMAIL',
       key: 'name',
       render: (_, record) => {
-        const initials = record.full_name
-          ?.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-        const colorIdx = record.id?.charCodeAt(0) % AVATAR_COLORS.length ?? 0;
         return (
           <Space>
-            <Avatar
+            <MemberAvatar
+              fullName={record.full_name}
+              userId={record.id}
               size={38}
-              style={{ background: AVATAR_COLORS[colorIdx], fontWeight: 700, fontSize: 13 }}
-            >
-              {initials}
-            </Avatar>
+            />
             <div>
               <Text strong style={{ display: 'block', color: '#0b1c30' }}>
                 {record.full_name}

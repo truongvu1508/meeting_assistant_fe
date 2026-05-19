@@ -1,40 +1,67 @@
-.custom-steps .ant-steps-item-title,
-.ant-steps-item-title {
-  font-weight: 900 !important;
-  color: #1e293b !important;
+/* Custom Ant Design Steps with brand primary color */
+.custom-steps .ant-steps-item-process .ant-steps-item-icon {
+  background-color: #4338ca !important;
+  border-color: #4338ca !important;
 }
 
-.custom-steps .ant-steps-item-title {
-  font-size: 13px !important;
+.custom-steps .ant-steps-item-process .ant-steps-item-icon .ant-steps-icon {
+  color: #ffffff !important;
 }
 
-.custom-select .ant-select-selector {
-  border-radius: 12px !important;
-  height: 48px !important;
-  display: flex !important;
-  align-items: center !important;
-  border-color: #e2e8f0 !important;
+.custom-steps .ant-steps-item-finish .ant-steps-item-icon {
+  border-color: #4338ca !important;
+  background-color: #4338ca !important;
 }
 
-.mapping-page .custom-select .ant-select-selector {
-  height: 44px !important;
+.custom-steps .ant-steps-item-finish .ant-steps-item-icon .ant-steps-icon,
+.custom-steps .ant-steps-item-finish .ant-steps-item-icon * {
+  color: #ffffff !important;
+  fill: #ffffff !important;
 }
 
-.custom-select-multi .ant-select-selector {
-  border-radius: 12px !important;
-  padding: 4px 8px !important;
-  border-color: #e2e8f0 !important;
+.custom-steps .ant-steps-item-finish > .ant-steps-item-container > .ant-steps-item-tail::after {
+  background-color: #4338ca !important;
 }
 
-.ant-modal-content {
-  border-radius: 24px !important;
+/* Custom Ant Design Slider with brand primary color */
+.custom-audio-slider .ant-slider-track {
+  background-color: #4338ca !important;
 }
 
-.ant-card {
-  overflow: hidden;
+.custom-audio-slider .ant-slider-handle::after {
+  box-shadow: 0 0 0 2px #4338ca !important;
+  background-color: #ffffff !important;
 }
 
-.custom-select-small .ant-select-selector {
-  border-radius: 8px !important;
-  font-size: 11px !important;
+.custom-audio-slider:hover .ant-slider-track {
+  background-color: #4338ca !important;
 }
+
+.custom-audio-slider:hover .ant-slider-handle::after {
+  box-shadow: 0 0 0 2px #4338ca !important;
+}
+
+.custom-audio-slider .ant-slider-handle:hover::after,
+.custom-audio-slider .ant-slider-handle:focus::after,
+.custom-audio-slider .ant-slider-handle:active::after {
+  box-shadow: 0 0 0 4px #4338ca !important;
+}
+
+/* Premium thin scrollbar */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+

@@ -3,6 +3,7 @@ import { Outlet, useNavigate, useLocation, Link } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { logout, setUser } from "../redux/slices/authSlice";
 import { getMeAPI } from "../api/auth";
+import { fetchCompanyInfoAPI } from "../api/company";
 import { Button, Input, Badge, Avatar, Dropdown, Spin } from "antd";
 import {
   AudioOutlined,
@@ -57,6 +58,35 @@ const MainLayout = () => {
     }
   }, [dispatch, navigate, user]);
 
+  // Load company details dynamically if company_id is present but details are missing in Redux
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadCompanyDetails = async () => {
+      if (user && user.company_id && !user.company_name) {
+        try {
+          const companyRes = await fetchCompanyInfoAPI(user.company_id);
+          if (companyRes && isMounted) {
+            dispatch(
+              setUser({
+                company_name: companyRes.name,
+                company_logo_url: companyRes.logo_url,
+              }),
+            );
+          }
+        } catch (err) {
+          console.error("Failed to load company details:", err);
+        }
+      }
+    };
+
+    loadCompanyDetails();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [user, dispatch]);
+
   const handleLogout = () => {
     dispatch(logout());
     navigate("/login");
@@ -110,7 +140,7 @@ const MainLayout = () => {
               MeetingAI
             </h1>
             <p className="text-[10px] text-indigo-300 uppercase tracking-widest font-bold">
-              Enterprise Hub
+              BHTV Team
             </p>
           </div>
         </div>
@@ -144,13 +174,6 @@ const MainLayout = () => {
         </nav>
 
         <div className="mt-auto space-y-1 border-t border-indigo-900/50 pt-6 px-3">
-          <Link
-            to="/help"
-            className="flex items-center px-4 py-3 text-indigo-300 hover:bg-indigo-900/40 hover:text-white rounded-xl transition-all"
-          >
-            <QuestionCircleOutlined className="mr-3 text-lg" />
-            <span className="font-medium">Help Center</span>
-          </Link>
           <button
             onClick={handleLogout}
             className="w-full flex items-center px-4 py-3 text-red-400 hover:bg-red-500/10 hover:text-red-300 rounded-xl transition-all"
@@ -174,21 +197,6 @@ const MainLayout = () => {
           </div>
 
           <div className="flex items-center gap-6">
-            <div className="flex items-center gap-4">
-              <Badge count={3} size="small" offset={[-2, 2]}>
-                <Button
-                  type="text"
-                  icon={<BellOutlined className="text-slate-500 text-lg" />}
-                  className="hover:text-indigo-600 transition-colors flex items-center justify-center"
-                />
-              </Badge>
-              <Button
-                type="text"
-                icon={<HistoryOutlined className="text-slate-500 text-lg" />}
-                className="hover:text-indigo-600 transition-colors flex items-center justify-center"
-              />
-            </div>
-
             <div className="h-8 w-[1px] bg-slate-200"></div>
 
             <Dropdown
@@ -207,7 +215,10 @@ const MainLayout = () => {
                 </div>
                 <Avatar
                   size={40}
-                  src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.full_name || user?.email}`}
+                  src={
+                    user?.company_logo_url ||
+                    `https://api.dicebear.com/7.x/initials/svg?seed=${user?.company_name || "Organization"}`
+                  }
                   className="border-2 border-white shadow-sm group-hover:border-indigo-200 transition-all"
                 />
               </div>

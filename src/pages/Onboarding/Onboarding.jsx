@@ -158,6 +158,7 @@ const Onboarding = () => {
       fd.append("name", step1.companyName.trim());
       fd.append("slug", step1.slug.trim());
       fd.append("owner_account_id", user.id);
+      if (user.full_name) fd.append("owner_name", user.full_name.trim());
       if (step1.logo) fd.append("logo_file", step1.logo);
 
       const res = await createCompanyAPI(fd);
@@ -190,7 +191,7 @@ const Onboarding = () => {
         step2.map((member) => {
           const fd = new FormData();
           fd.append("company_id", companyId);
-          fd.append("account_id", user.id);
+          fd.append("account_id", crypto.randomUUID());
           fd.append("full_name", member.fullName.trim());
           fd.append("role", member.role);
           if (member.googleEmail)
@@ -316,6 +317,7 @@ const Onboarding = () => {
                 onAdd={addMember}
                 onRemove={removeMember}
                 error={stepError}
+                user={user}
               />
             )}
             {step === 3 && (

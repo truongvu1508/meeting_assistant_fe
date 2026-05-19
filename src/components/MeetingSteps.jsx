@@ -4,7 +4,7 @@ import { LoadingOutlined } from "@ant-design/icons";
 
 const MeetingSteps = ({ current = 0, loadingStep = null }) => {
   const stepsItems = [
-    { title: "Upload & Info", description: "Details" },
+    { title: "Upload & Info Meeting", description: "Details" },
     { title: "AI Processing", description: "Speech to Text" },
     { title: "Speaker Mapping", description: "Identity" },
     { title: "AI Analyzing", description: "Extract Summary & Tasks" },
@@ -19,23 +19,14 @@ const MeetingSteps = ({ current = 0, loadingStep = null }) => {
       icon: isStepLoading ? (
         <Spin
           indicator={
-            <LoadingOutlined
-              style={{ fontSize: 18, color: "#4F46E5" }}
-              spin
-            />
+            <LoadingOutlined style={{ fontSize: 18, color: "#ffffff" }} spin />
           }
         />
       ) : undefined,
     };
   });
 
-  return (
-    <Steps
-      current={current}
-      items={items}
-      className="custom-steps"
-    />
-  );
+  return <Steps current={current} items={items} className="custom-steps" />;
 };
 
 export default MeetingSteps;
