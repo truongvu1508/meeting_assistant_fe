@@ -385,7 +385,7 @@ const TrelloIntegrationTab = ({ companyId }) => {
 
   const handleConnect = async () => {
     if (!apiKey.trim()) {
-      setError("Vui lòng nhập Trello API Key.");
+      setError("Please enter your Trello API key.");
       return;
     }
     setLoading(true);
@@ -414,7 +414,7 @@ const TrelloIntegrationTab = ({ companyId }) => {
     } catch (e) {
       setError(
         e?.response?.data?.detail ||
-          "Không thể kết nối Trello. Vui lòng thử lại.",
+          "Unable to connect Trello. Please try again.",
       );
       setLoading(false);
     }
@@ -716,7 +716,7 @@ const GoogleCalendarIntegrationTab = ({ companyId }) => {
         setError(
           e?.detail ||
             e?.response?.data?.detail ||
-            "Khong the tai danh sach Google Calendar.",
+            "Unable to load the Google Calendar list.",
         );
       }
       return false;
@@ -744,7 +744,7 @@ const GoogleCalendarIntegrationTab = ({ companyId }) => {
 
   const handleConnect = async () => {
     if (!companyId) {
-      setError("Khong tim thay company. Vui long dang nhap lai.");
+      setError("Company not found. Please log in again.");
       return;
     }
 
@@ -760,7 +760,7 @@ const GoogleCalendarIntegrationTab = ({ companyId }) => {
       );
       if (!popup) {
         setError(
-          "Trinh duyet da chan popup. Vui long cho phep popup roi thu lai.",
+          "The browser blocked the popup. Please allow popups and try again.",
         );
         setLoading(false);
         return;
@@ -778,7 +778,7 @@ const GoogleCalendarIntegrationTab = ({ companyId }) => {
       setError(
         e?.detail ||
           e?.response?.data?.detail ||
-          "Khong the ket noi Google Calendar.",
+          "Unable to connect Google Calendar.",
       );
       setLoading(false);
     }
@@ -793,7 +793,7 @@ const GoogleCalendarIntegrationTab = ({ companyId }) => {
       setError(
         e?.detail ||
           e?.response?.data?.detail ||
-          "Khong the luu calendar da chon.",
+          "Unable to save the selected calendar.",
       );
     }
   };
@@ -806,7 +806,7 @@ const GoogleCalendarIntegrationTab = ({ companyId }) => {
       setError(
         e?.detail ||
           e?.response?.data?.detail ||
-          "Khong the ngat ket noi Google Calendar.",
+          "Unable to disconnect Google Calendar.",
       );
       return;
     }

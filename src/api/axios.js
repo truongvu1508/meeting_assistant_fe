@@ -2,22 +2,22 @@ import axios from "axios";
 
 const URL_BACKEND = import.meta.env.VITE_URL_BACKEND;
 
-// Tao instance axios voi base URL
+// Create an axios instance with the base URL
 const instance = axios.create({ baseURL: URL_BACKEND });
 
-// Them request interceptor
+// Add a request interceptor
 instance.interceptors.request.use(
   function (config) {
-    // Xu ly truoc khi gui request
+    // Handle the request before sending it
     return config;
   },
   function (error) {
-    // Xu ly khi co loi request
+    // Handle request errors
     return Promise.reject(error);
   },
 );
 
-// Them interceptor de gan token vao header
+// Add an interceptor to attach the token to the header
 instance.interceptors.request.use(
   function (config) {
     if (typeof window !== "undefined" && window) {
@@ -37,14 +37,14 @@ instance.interceptors.request.use(
 
 // Response interceptor
 instance.interceptors.response.use(
-  // Xu ly khi response thanh cong (status code 2xx)
+  // Handle successful responses (2xx status code)
   function (response) {
-    // Tra ve data tu response
+    // Return response data
     return response.data;
   },
-  // Xu ly khi response loi (status code khac 2xx)
+  // Handle error responses (non-2xx status code)
   function (error) {
-    // Neu co error response thi tra ve data cua no
+    // Return error response data when available
     if (error.response && error.response.data) {
       return error.response.data;
     }

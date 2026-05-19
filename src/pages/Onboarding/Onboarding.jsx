@@ -45,8 +45,8 @@ const clearSession = () => {
 
 // ── Initial states ────────────────────────────────────────────────────────────
 const INIT_STEP1 = {
-  logo: null,        // File object — không serialize được, sẽ reset logo file khi reload
-  logoPreview: null, // base64 preview — serialize được
+  logo: null,        // File object, cannot be serialized; logo file resets on reload
+  logoPreview: null, // base64 preview, can be serialized
   companyName: "",
   slug: "",
   slugManual: false,
@@ -60,7 +60,7 @@ const INIT_MEMBER = () => ({
   googleEmail: "",
   trelloUserId: "",
   trelloUsername: "",
-  voiceFiles: [null, null, null], // File objects — không serialize
+  voiceFiles: [null, null, null], // File objects, cannot be serialized
 });
 
 const INIT_STEP3 = {
@@ -70,11 +70,11 @@ const INIT_STEP3 = {
   googleCalendarId: "",
 };
 
-// ── Sanitize trước khi lưu session (loại bỏ File objects) ────────────────────
+// ── Sanitize before saving session by removing File objects ────────────────────
 const sanitizeForSession = ({ step, companyId, step1, step2, step3 }) => ({
   step,
   companyId,
-  step1: { ...step1, logo: null }, // drop File, giữ logoPreview
+  step1: { ...step1, logo: null }, // drop File, keep logoPreview
   step2: step2.map((m) => ({ ...m, voiceFiles: [null, null, null] })), // drop Files
   step3,
 });
@@ -104,7 +104,7 @@ const Onboarding = () => {
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
 
-  // Restore từ session nếu có
+  // Restore from session if present
   const saved = loadSession();
 
   const [step, setStep]           = useState(saved?.step ?? 1);
@@ -118,7 +118,7 @@ const Onboarding = () => {
   );
   const [step3, setStep3] = useState({ ...INIT_STEP3, ...(saved?.step3 ?? {}) });
 
-  // Sync redux companyId nếu restore từ session
+  // Sync Redux companyId when restored from session
   useEffect(() => {
     if (saved?.companyId) {
       dispatch(setCompanyID(saved.companyId));
@@ -126,9 +126,9 @@ const Onboarding = () => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Auto-save session mỗi khi state thay đổi
+  // Auto-save session whenever state changes
   useEffect(() => {
-    // Không save ở step 1 chưa có companyId — chưa có gì để giữ
+    // Do not save at step 1 before companyId exists; there is nothing to keep yet
     if (step === 1 && !companyId) return;
     saveSession(sanitizeForSession({ step, companyId, step1, step2, step3 }));
   }, [step, companyId, step1, step2, step3]);
@@ -165,7 +165,7 @@ const Onboarding = () => {
       setCompanyId(res.id);
       dispatch(setCompanyID(res.id));
 
-      // Save ngay sau khi có companyId
+      // Save immediately after companyId exists
       saveSession(sanitizeForSession({ step: 2, companyId: res.id, step1, step2, step3 }));
       setStep(2);
     } catch (e) {
@@ -217,10 +217,10 @@ const Onboarding = () => {
     }
   };
 
-  // ── Finish onboarding (xóa session) ──────────────────────────────────────
+  // ── Finish onboarding and clear session ──────────────────────────────────────
   const finishOnboarding = async () => {
     await updateOnboardingAPI(user.id, true);
-    clearSession(); // ← xóa session khi hoàn tất
+    clearSession(); // ← clear session when completed
     dispatch(setUser({ ...user, is_onboarded: true }));
     navigate("/");
   };

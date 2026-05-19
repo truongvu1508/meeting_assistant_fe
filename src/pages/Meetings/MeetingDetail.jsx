@@ -170,7 +170,7 @@ const MeetingDetail = () => {
               summary_text:
                 analysisRes.summary?.edited_summary ||
                 analysisRes.summary?.summary_text ||
-                "Chưa có bản tóm tắt.",
+                "No summary yet.",
               key_decisions: analysisRes.summary?.key_decisions || [],
               topics_covered: analysisRes.summary?.topics_covered || [],
             });
@@ -184,10 +184,10 @@ const MeetingDetail = () => {
                 return {
                   id: t.id,
                   title: t.title,
-                  assignee: assigneeProfile?.name || "Chưa phân công",
+                  assignee: assigneeProfile?.name || "Unassigned",
                   priority: t.priority?.toUpperCase() || "MEDIUM",
                   status: t.status || "pending",
-                  deadline: t.deadline_date || "Chưa có hạn",
+                  deadline: t.deadline_date || "No deadline",
                 };
               }),
             );
@@ -197,7 +197,7 @@ const MeetingDetail = () => {
         }
       } catch (error) {
         console.error("Error loading meeting details", error);
-        message.error("Không thể tải chi tiết cuộc họp");
+        message.error("Unable to load meeting details");
       } finally {
         if (isMounted) {
           setIsLoading(false);
@@ -266,9 +266,9 @@ const MeetingDetail = () => {
           typeof speakerId === "string" &&
           speakerId.startsWith("Speaker_")
         ) {
-          name = speakerId.replace("Speaker_", "Giọng nói ");
+          name = speakerId.replace("Speaker_", "Speaker ");
         } else if (typeof speakerId === "string" && speakerId.startsWith("S")) {
-          name = speakerId.replace("S", "Giọng nói ");
+          name = speakerId.replace("S", "Speaker ");
         }
 
         return {
@@ -289,10 +289,10 @@ const MeetingDetail = () => {
     }
     if (speakerLabel) {
       return speakerLabel
-        .replace("Speaker_", "Giọng nói ")
-        .replace("S", "Giọng nói ");
+        .replace("Speaker_", "Speaker ")
+        .replace("S", "Speaker ");
     }
-    return "Không rõ";
+    return "Unknown";
   };
 
   // Audio Handlers
@@ -332,15 +332,15 @@ const MeetingDetail = () => {
   };
 
   const formatDuration = (seconds) => {
-    if (!seconds || seconds <= 0) return "0 giây";
+    if (!seconds || seconds <= 0) return "0 seconds";
     const hrs = Math.floor(seconds / 3600);
     const mins = Math.floor((seconds % 3600) / 60);
     const secs = Math.floor(seconds % 60);
 
     let result = "";
-    if (hrs > 0) result += `${hrs} giờ `;
-    if (mins > 0) result += `${mins} phút `;
-    if (secs > 0 || result === "") result += `${secs} giây`;
+    if (hrs > 0) result += `${hrs} hours `;
+    if (mins > 0) result += `${mins} minutes `;
+    if (secs > 0 || result === "") result += `${secs} seconds`;
     return result.trim();
   };
 
@@ -372,28 +372,28 @@ const MeetingDetail = () => {
                 level={3}
                 style={{ margin: 0, fontWeight: 700, letterSpacing: "-0.5px" }}
               >
-                {meeting?.title || "Không rõ tiêu đề"}
+                {meeting?.title || "Untitled meeting"}
               </Title>
               <Space className="text-slate-400 text-xs uppercase mt-1">
                 <ClockCircleOutlined />
                 <span>
-                  Thời gian:{" "}
+                  Time:{" "}
                   <strong className="font-semibold text-slate-700">
                     {meeting?.scheduled_at
                       ? dayjs(meeting.scheduled_at).format("DD/MM/YYYY • HH:mm")
-                      : "Chưa lập lịch"}
+                      : "Not scheduled"}
                   </strong>
                 </span>
                 <Divider type="vertical" />
                 <span>
-                  Thời lượng:{" "}
+                  Duration:{" "}
                   <strong className="font-semibold text-slate-700">
                     {formatDuration(meeting?.duration_seconds || duration || 0)}
                   </strong>
                 </span>
                 <Divider type="vertical" />
                 <span className="flex items-center gap-1">
-                  Trạng thái:{" "}
+                  Status:{" "}
                   <Tag
                     color={
                       meeting?.status === "completed" ||
@@ -455,7 +455,7 @@ const MeetingDetail = () => {
                   <Paragraph className="text-base text-slate-600 leading-relaxed italic mb-0">
                     "
                     {summary?.summary_text ||
-                      "Chưa có bản tóm tắt phân tích AI của cuộc họp này."}
+                      "No AI analysis summary is available for this meeting yet."}
                     "
                   </Paragraph>
                 </div>
@@ -477,7 +477,7 @@ const MeetingDetail = () => {
                     ))
                   ) : (
                     <Text type="secondary" className="italic text-slate-400">
-                      Chưa có quyết định quan trọng nào được ghi nhận.
+                      No key decisions have been recorded.
                     </Text>
                   )}
                 </div>
@@ -499,7 +499,7 @@ const MeetingDetail = () => {
                     ))
                   ) : (
                     <Text type="secondary" className="italic text-slate-400">
-                      Chưa ghi nhận chủ đề thảo luận chính.
+                      No main discussion topics have been recorded.
                     </Text>
                   )}
                 </Space>
@@ -555,7 +555,7 @@ const MeetingDetail = () => {
                     ))
                   ) : (
                     <span className="italic text-slate-400 text-xs block text-center py-4">
-                      Chưa phân công công việc nào.
+                      No tasks have been assigned.
                     </span>
                   )}
                 </div>
@@ -586,7 +586,7 @@ const MeetingDetail = () => {
                     ))
                   ) : (
                     <span className="italic text-slate-400 text-xs block text-center py-4">
-                      Chưa có dữ liệu đóng góp ý kiến.
+                      No contribution data is available.
                     </span>
                   )}
                 </div>
@@ -748,11 +748,11 @@ const MeetingDetail = () => {
                       type="secondary"
                       className="italic text-slate-400 block mb-2"
                     >
-                      Chưa có bản dịch thoại nào cho cuộc họp này.
+                      No transcript is available for this meeting yet.
                     </Text>
                     <Text type="secondary" className="text-xs text-slate-400">
-                      Vui lòng kiểm tra tiến trình phân tích hoặc sơ đồ giọng
-                      nói.
+                      Please check the analysis progress or speaker mapping
+                      .
                     </Text>
                   </div>
                 )}
@@ -762,7 +762,7 @@ const MeetingDetail = () => {
             {/* Transcript Footer */}
             <div className="mt-10 py-10 text-center">
               <Text type="secondary" className="text-xs italic">
-                -- Kết thúc bản ghi âm --
+                -- End of transcript --
               </Text>
             </div>
           </div>

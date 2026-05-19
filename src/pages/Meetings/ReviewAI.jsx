@@ -128,7 +128,7 @@ const ReviewAI = () => {
                 content:
                   res.summary?.edited_summary ||
                   res.summary?.summary_text ||
-                  "Chưa có bản tóm tắt.",
+                  "No summary yet.",
                 keyPoints: res.summary?.key_decisions || [],
               });
               setTasks(
@@ -183,11 +183,11 @@ const ReviewAI = () => {
   });
 
   const getAssigneeName = (userId) => {
-    if (!userId) return "Chưa phân công";
+    if (!userId) return "Unassigned";
     const m = members.find((m) => m.account_id === userId || m.id === userId);
     if (m) return m.full_name;
     const p = participants.find((p) => p.user_id === userId || p.id === userId);
-    return p ? p.speaker_label || "Thành viên" : "Chưa phân công";
+    return p ? p.speaker_label || "Member" : "Unassigned";
   };
 
   // --- Summary Handlers ---
@@ -204,10 +204,10 @@ const ReviewAI = () => {
       });
       setSummary({ ...summary, content: tempSummary });
       setIsEditingSummary(false);
-      message.success("Đã lưu bản tóm tắt!");
+      message.success("Summary saved!");
     } catch (err) {
       console.error("Failed to save summary", err);
-      message.error("Lỗi khi lưu bản tóm tắt");
+      message.error("Error saving summary");
     }
   };
 
@@ -218,10 +218,10 @@ const ReviewAI = () => {
       setTasks(
         tasks.map((t) => (t.id === taskId ? { ...t, status: "CONFIRMED" } : t)),
       );
-      message.success("Task đã được xác nhận!");
+      message.success("Task confirmed!");
     } catch (err) {
-      console.error("Lỗi khi xác nhận task:", err);
-      message.error("Lỗi khi xác nhận task");
+      console.error("Error confirming task:", err);
+      message.error("Error confirming task");
     }
   };
 
@@ -229,10 +229,10 @@ const ReviewAI = () => {
     try {
       await rejectTaskAPI(taskId, { reason: "User manually removed" });
       setTasks(tasks.filter((t) => t.id !== taskId));
-      message.info("Đã loại bỏ task.");
+      message.info("Task rejected.");
     } catch (err) {
-      console.error("Lỗi khi loại bỏ task:", err);
-      message.error("Lỗi khi loại bỏ task");
+      console.error("Error rejecting task:", err);
+      message.error("Error rejecting task");
     }
   };
 
@@ -253,10 +253,10 @@ const ReviewAI = () => {
       setTasks(tasks.map((t) => (t.id === editingTaskId ? tempTask : t)));
       setEditingTaskId(null);
       setTempTask(null);
-      message.success("Đã cập nhật task!");
+      message.success("Task updated!");
     } catch (err) {
-      console.error("Lỗi khi cập nhật task:", err);
-      message.error("Lỗi khi cập nhật task");
+      console.error("Error updating task:", err);
+      message.error("Error updating task");
     }
   };
 
@@ -288,33 +288,33 @@ const ReviewAI = () => {
       };
       setTasks([...tasks, newTask]);
       setIsAddTaskModalVisible(false);
-      message.success("Đã thêm task mới!");
+      message.success("New task added!");
     } catch (err) {
-      console.error("Lỗi khi thêm task:", err);
-      message.error("Lỗi khi thêm task");
+      console.error("Error adding task:", err);
+      message.error("Error adding task");
     }
   };
 
   const handleFinalize = () => {
     Modal.confirm({
-      title: "Hoàn tất đánh giá?",
+      title: "Finish review?",
       content:
-        "Sau khi hoàn tất, các dữ liệu sẽ được lưu chính thức vào hệ thống.",
-      okText: "Hoàn tất",
+        "After finishing, the data will be officially saved to the system.",
+      okText: "Finish",
       onOk: async () => {
         try {
           const res = await confirmAllTasksAPI(id);
           if (res && res.confirmed_count === 0 && res.skipped_count > 0) {
             message.warning(
-              `Không thể hoàn tất: Có ${res.skipped_count} công việc chưa được điền đầy đủ Người phụ trách hoặc Hạn chốt!`,
+              `Cannot finish: There are ${res.skipped_count} tasks missing assignee or deadline!`,
             );
             return;
           }
-          message.success("Đã hoàn tất đánh giá cuộc họp!");
+          message.success("Meeting review completed!");
           navigate(`/meetings`);
         } catch (err) {
-          console.error("Lỗi khi hoàn tất đánh giá:", err);
-          message.error("Lỗi khi hoàn tất đánh giá");
+          console.error("Error finishing review:", err);
+          message.error("Error finishing review");
         }
       },
     });
@@ -323,28 +323,28 @@ const ReviewAI = () => {
   const handleConfirmAll = async () => {
     try {
       message.loading({
-        content: "Đang duyệt toàn bộ công việc...",
+        content: "Confirming all tasks...",
         key: "confirmAll",
       });
       const res = await confirmAllTasksAPI(id);
       if (res && res.confirmed_count === 0 && res.skipped_count > 0) {
         message.warning({
-          content: `Không thể duyệt toàn bộ: Có ${res.skipped_count} công việc chưa điền đầy đủ Người phụ trách hoặc Hạn chốt!`,
+          content: `Cannot confirm all: There are ${res.skipped_count} tasks missing assignee or deadline!`,
           key: "confirmAll",
           duration: 4,
         });
         return;
       }
-      // Cập nhật state thành CONFIRMED
+      // Update state to CONFIRMED
       setTasks(tasks.map((t) => ({ ...t, status: "CONFIRMED" })));
       message.success({
-        content: `Đã duyệt thành công ${res.confirmed_count} công việc!`,
+        content: `Successfully confirmed ${res.confirmed_count} tasks!`,
         key: "confirmAll",
       });
     } catch (err) {
-      console.error("Lỗi khi duyệt toàn bộ công việc:", err);
+      console.error("Error confirming all tasks:", err);
       message.error({
-        content: "Lỗi khi duyệt toàn bộ công việc",
+        content: "Error confirming all tasks",
         key: "confirmAll",
       });
     }
@@ -352,12 +352,12 @@ const ReviewAI = () => {
 
   const handleSync = async () => {
     try {
-      message.loading({ content: "Đang đồng bộ sang Trello...", key: "sync" });
+      message.loading({ content: "Syncing to Trello...", key: "sync" });
       await syncTasksAPI(id);
-      message.success({ content: "Đồng bộ Trello thành công!", key: "sync" });
+      message.success({ content: "Trello synced successfully!", key: "sync" });
     } catch (err) {
-      console.error("Lỗi đồng bộ:", err);
-      message.error({ content: "Lỗi đồng bộ sang Trello", key: "sync" });
+      console.error("Sync error:", err);
+      message.error({ content: "Sync error sang Trello", key: "sync" });
     }
   };
 
@@ -418,7 +418,7 @@ const ReviewAI = () => {
                 }
                 extra={
                   !isEditingSummary && (
-                    <Tooltip title="Chỉnh sửa tóm tắt">
+                    <Tooltip title="Edit summary">
                       <Button
                         type="text"
                         icon={<EditOutlined />}
@@ -439,19 +439,19 @@ const ReviewAI = () => {
                       className="rounded-xl border-indigo-200 focus:border-indigo-500"
                     />
                     <Space>
-                      <Tooltip title="Lưu thay đổi">
+                      <Tooltip title="Save changes">
                         <Button
                           type="primary"
                           icon={<SaveOutlined />}
                           onClick={saveSummary}
                           className="bg-indigo-600"
                         >
-                          Lưu
+                          Save
                         </Button>
                       </Tooltip>
-                      <Tooltip title="Hủy bỏ">
+                      <Tooltip title="Cancel">
                         <Button onClick={() => setIsEditingSummary(false)}>
-                          Hủy
+                          Cancel
                         </Button>
                       </Tooltip>
                     </Space>
@@ -480,7 +480,7 @@ const ReviewAI = () => {
                       ))
                     ) : (
                       <Text type="secondary" className="italic text-slate-400">
-                        Chưa có quyết định quan trọng nào được ghi nhận.
+                        No key decisions have been recorded.
                       </Text>
                     )}
                   </div>
@@ -548,7 +548,7 @@ const ReviewAI = () => {
                                 className="font-bold text-slate-800 text-sm rounded-lg"
                               />
                             </div>
-                            <Tooltip title="Lưu thay đổi">
+                            <Tooltip title="Save changes">
                               <Button
                                 type="primary"
                                 size="small"
@@ -569,7 +569,7 @@ const ReviewAI = () => {
                                   setTempTask({ ...tempTask, assigneeId: val })
                                 }
                                 className="text-[11px] w-1/2 rounded-md"
-                                placeholder="Chọn người"
+                                placeholder="Select user"
                               >
                                 {speakers.map((s) => (
                                   <Select.Option
@@ -605,7 +605,7 @@ const ReviewAI = () => {
                                 className="text-[11px] w-1/2 rounded-md"
                               />
                             </div>
-                            <Tooltip title="Hủy bỏ">
+                            <Tooltip title="Cancel">
                               <Button
                                 size="small"
                                 shape="circle"
@@ -633,7 +633,7 @@ const ReviewAI = () => {
                                 {task.title}
                               </div>
                             </div>
-                            <Tooltip title="Chỉnh sửa công việc">
+                            <Tooltip title="Edit task">
                               <Button
                                 type="text"
                                 size="small"
@@ -663,7 +663,7 @@ const ReviewAI = () => {
                             <Space>
                               {(task.status === "SUGGESTED" ||
                                 task.status === "PENDING") && (
-                                <Tooltip title="Xác nhận công việc">
+                                <Tooltip title="Confirm task">
                                   <Button
                                     size="small"
                                     shape="circle"
@@ -673,7 +673,7 @@ const ReviewAI = () => {
                                   />
                                 </Tooltip>
                               )}
-                              <Tooltip title="Loại bỏ công việc">
+                              <Tooltip title="Reject task">
                                 <Button
                                   size="small"
                                   shape="circle"
@@ -711,7 +711,7 @@ const ReviewAI = () => {
                   Sync to External Tools
                 </Title>
                 <Paragraph className="text-white/60 text-[12px] mb-6 mt-2">
-                  Đẩy kết quả sang Trello & Calendar
+                  Push results to Trello & Calendar
                 </Paragraph>
                 <Button
                   block
@@ -730,7 +730,7 @@ const ReviewAI = () => {
       <Modal
         title={
           <Space>
-            <PlusOutlined className="text-indigo-600" /> Thêm Task mới thủ công
+            <PlusOutlined className="text-indigo-600" /> Add Manual Task
           </Space>
         }
         open={isAddTaskModalVisible}
@@ -746,11 +746,11 @@ const ReviewAI = () => {
         >
           <Form.Item
             name="title"
-            label="Tiêu đề công việc"
-            rules={[{ required: true, message: "Vui lòng nhập tiêu đề" }]}
+            label="Task title"
+            rules={[{ required: true, message: "Please enter a title" }]}
           >
             <Input
-              placeholder="Ví dụ: Cập nhật tài liệu API"
+              placeholder="Example: Update API documentation"
               className="rounded-xl h-10"
             />
           </Form.Item>
@@ -758,10 +758,10 @@ const ReviewAI = () => {
           <div className="grid grid-cols-2 gap-4">
             <Form.Item
               name="assigneeId"
-              label="Người phụ trách"
-              rules={[{ required: true, message: "Chọn người phụ trách" }]}
+              label="Assignee"
+              rules={[{ required: true, message: "Select an assignee" }]}
             >
-              <Select placeholder="Chọn thành viên" className="rounded-xl h-10">
+              <Select placeholder="Select members" className="rounded-xl h-10">
                 {speakers.map((s) => (
                   <Select.Option key={s.userId} value={s.userId}>
                     <Space>
@@ -778,7 +778,7 @@ const ReviewAI = () => {
             </Form.Item>
             <Form.Item
               name="priority"
-              label="Mức độ ưu tiên"
+              label="Priority"
               initialValue="MEDIUM"
             >
               <Select className="rounded-xl h-10">
@@ -789,7 +789,7 @@ const ReviewAI = () => {
             </Form.Item>
           </div>
 
-          <Form.Item name="dueDate" label="Hạn chốt" initialValue={dayjs()}>
+          <Form.Item name="dueDate" label="Deadline" initialValue={dayjs()}>
             <DatePicker className="w-full rounded-xl h-10" />
           </Form.Item>
 
@@ -798,14 +798,14 @@ const ReviewAI = () => {
               onClick={() => setIsAddTaskModalVisible(false)}
               className="rounded-xl h-10 px-6"
             >
-              Hủy
+              Cancel
             </Button>
             <Button
               type="primary"
               htmlType="submit"
               className="bg-indigo-600 rounded-xl h-10 px-8 shadow-md"
             >
-              Thêm mới
+              Add
             </Button>
           </div>
         </Form>

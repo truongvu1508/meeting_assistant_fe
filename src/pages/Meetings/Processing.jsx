@@ -70,7 +70,7 @@ const Processing = () => {
   const processingSteps = [
     {
       title: "Transcription",
-      content: "Chuyển đổi giọng nói thành văn bản",
+      content: "Convert speech to text",
       icon:
         currentStep === 0 ? (
           <Spin indicator={<LoadingOutlined style={{ fontSize: 18 }} spin />} />
@@ -78,7 +78,7 @@ const Processing = () => {
     },
     {
       title: "AI Analysis",
-      content: "Tóm tắt nội dung & phân tích ngữ cảnh",
+      content: "Summarize content and analyze context",
       icon:
         currentStep === 1 ? (
           <Spin indicator={<LoadingOutlined style={{ fontSize: 18 }} spin />} />
@@ -86,7 +86,7 @@ const Processing = () => {
     },
     {
       title: "Task Extraction",
-      content: "Trích xuất các đầu việc cần làm",
+      content: "Extract action items",
       icon:
         currentStep === 2 ? (
           <Spin indicator={<LoadingOutlined style={{ fontSize: 18 }} spin />} />
@@ -110,7 +110,7 @@ const Processing = () => {
                 AI Processing...
               </Title>
               <Text type="secondary" className="text-xs">
-                Vui lòng không đóng trình duyệt
+                Please do not close the browser
               </Text>
             </div>
           </div>
@@ -148,8 +148,8 @@ const Processing = () => {
               : "AI is Analyzing Your Meeting..."}
           </Title>
           <Text type="secondary" className="block mb-10 text-base">
-            Vui lòng đợi trong giây lát. Hệ thống đang xử lý dữ liệu cuộc họp
-            của bạn.
+            Please wait a moment. The system is processing your meeting data
+            .
           </Text>
 
           {/* Progress Steps */}
@@ -182,9 +182,9 @@ const Processing = () => {
           <div className="mt-10 p-6 bg-indigo-50/50 rounded-2xl border border-indigo-100/50 flex items-start gap-4 text-left">
             <BulbOutlined className="text-indigo-500 text-xl mt-1" />
             <p className="text-sm text-indigo-800/80 font-medium leading-relaxed">
-              <span className="font-bold">Bạn biết không?</span> Công nghệ
-              Diarization của chúng tôi có thể phân biệt chính xác từng người
-              nói ngay cả khi họ nói chồng chéo lên nhau.
+              <span className="font-bold">Did you know?</span> Our
+              diarization technology can accurately distinguish each speaker
+              even when people talk over each other.
             </p>
           </div>
         </div>

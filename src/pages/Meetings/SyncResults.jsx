@@ -3,9 +3,9 @@ import React from 'react';
 const SyncResults = () => {
   return (
     <div className="p-6">
-      <h1 className="text-2xl font-bold text-gray-800">Kết quả đồng bộ</h1>
+      <h1 className="text-2xl font-bold text-gray-800">Sync Results</h1>
       <p className="text-gray-500 mt-2">
-        Tính năng đang được phát triển. Vui lòng quay lại sau!
+        This feature is under development. Please check back later!
       </p>
     </div>
   );

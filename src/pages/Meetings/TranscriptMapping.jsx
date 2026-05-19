@@ -99,7 +99,7 @@ const TranscriptMapping = () => {
     fetchCompanyMembers();
   }, [user]);
 
-  // Co che Polling moi 5 giay de kiem tra neu AI da hoan thanh
+  // Poll every 5 seconds to check whether transcription has completed
   useEffect(() => {
     let timerId;
     let isMounted = true;
@@ -110,7 +110,7 @@ const TranscriptMapping = () => {
         if (!isMounted) return;
 
         if (meetingRes && meetingRes.participants) {
-          // Loc trung lap participants theo user_id de tranh bi loi key trong Select option
+          // Deduplicate participants by user_id to avoid duplicate Select option keys
           const uniqueParticipants = [];
           const seenIds = new Set();
           meetingRes.participants.forEach((p) => {
@@ -129,11 +129,11 @@ const TranscriptMapping = () => {
           setAudioUrl(publicAudioUrl);
         }
 
-        // call transcript cuoc hop
+        // Fetch meeting transcript
         const transcriptRes = await fetchMeetingTranscriptAPI(id);
         if (!isMounted) return;
 
-        // Neu ket qua transcript chua san sang thi se quang loi de khoi catch thuc hien polling tiep
+        // If the transcript is not ready, throw so the catch block keeps polling
         if (
           transcriptRes &&
           (transcriptRes.detail || !transcriptRes.transcript)
@@ -145,7 +145,7 @@ const TranscriptMapping = () => {
           );
         }
 
-        // Khi da co du lieu transcript hop le tu server
+        // When a valid transcript is returned from the server
         if (transcriptRes && transcriptRes.transcript) {
           setTranscriptData(transcriptRes.transcript);
           const sortedUtterances = [
@@ -161,7 +161,7 @@ const TranscriptMapping = () => {
             const label = u.speaker_label;
             if (!label) return;
 
-            // Cong don do tin cay (confidence) de tinh trung binh cho moi nguoi noi
+            // Accumulate confidence scores to compute the average for each speaker
             if (!currentConfidence[label]) {
               currentConfidence[label] = u.confidence
                 ? Math.round(u.confidence * 100)
@@ -172,7 +172,7 @@ const TranscriptMapping = () => {
               labelCounts[label] += 1;
             }
 
-            // Neu phia backend da phan giai nguoi dung san thi cap nhat luon
+            // If the backend already resolved the user, update immediately
             if (u.resolved_user_id) {
               currentMapping[label] = u.resolved_user_id;
             } else if (currentMapping[label] === undefined) {
@@ -180,7 +180,7 @@ const TranscriptMapping = () => {
             }
           });
 
-          // Tinh diem tin cay trung binh cua tung speaker
+          // Compute the average confidence score for each speaker
           Object.keys(currentConfidence).forEach((label) => {
             currentConfidence[label] = Math.round(
               currentConfidence[label] / labelCounts[label],
@@ -195,7 +195,7 @@ const TranscriptMapping = () => {
         }
       } catch (err) {
         console.log("Transcript not ready yet, polling in 5s...", err);
-        // Neu transcript chua san sang, hen gio 5 giay sau goi lai
+        // If the transcript is not ready, retry after 5 seconds
         if (isMounted) {
           setIsTranscribing(true);
           timerId = setTimeout(checkTranscript, 5000);
@@ -205,7 +205,7 @@ const TranscriptMapping = () => {
 
     checkTranscript();
 
-    // Cleanup function: huy timeout polling va danh dau unmounted khi roi trang
+    // Cleanup function: cancel polling and mark the component as unmounted
     return () => {
       isMounted = false;
       if (timerId) clearTimeout(timerId);
@@ -225,12 +225,12 @@ const TranscriptMapping = () => {
     setCurrentTime(audioRef.current.currentTime);
   };
 
-  // tong thoi luong file audio
+  // Total audio duration
   const handleLoadedMetadata = () => {
     setDuration(audioRef.current.duration);
   };
 
-  // tua am thanh
+  // Seek audio
   const handleSeek = (val) => {
     audioRef.current.currentTime = val;
     setCurrentTime(val);
@@ -243,14 +243,14 @@ const TranscriptMapping = () => {
     setIsPlaying(true);
   };
 
-  // convert seconds thanh chuoi MM:SS
+  // Convert seconds to an MM:SS string
   const formatTime = (time) => {
     const mins = Math.floor(time / 60);
     const secs = Math.floor(time % 60);
     return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   };
 
-  // Anh xa giong noi phan tich duoc sang mot thanh vien cu the
+  // Map an analyzed speaker label to a specific member
   const handleMapSpeaker = async (speakerLabel, userId) => {
     setMapping({ ...mapping, [speakerLabel]: userId });
 
@@ -262,10 +262,10 @@ const TranscriptMapping = () => {
         resolved_user_id: userId,
         apply_to_all_same_label: true,
       });
-      message.success(`Đã cập nhật nhãn cho ${speakerLabel}`);
+      message.success(`Updated label for ${speakerLabel}`);
     } catch (error) {
-      console.error("Lỗi khi cập nhật người nói:", error);
-      message.error("Lỗi cập nhật người nói");
+      console.error("Error updating speaker:", error);
+      message.error("Error updating speaker");
     }
   };
 
@@ -281,7 +281,7 @@ const TranscriptMapping = () => {
 
   const handleSaveUtterance = async (utteranceId) => {
     if (!editingUtteranceText.trim()) {
-      message.warning("Văn bản không được để trống!");
+      message.warning("Text cannot be empty!");
       return;
     }
 
@@ -301,19 +301,19 @@ const TranscriptMapping = () => {
             : u,
         ),
       );
-      message.success("Đã cập nhật câu thoại!");
+      message.success("Utterance updated!");
       setEditingUtteranceId(null);
       setEditingUtteranceText("");
     } catch (error) {
-      console.error("Lỗi khi cập nhật câu thoại:", error);
-      message.error("Lỗi khi cập nhật câu thoại");
+      console.error("Error updating utterance:", error);
+      message.error("Error updating utterance");
     }
   };
 
   const handleConfirmAndContinue = async () => {
     setIsSubmitting(true);
     try {
-      // Xay dung danh sach (payload) cac cau phat ngon da duoc map voi user ID cu the
+      // Build the payload of utterances mapped to specific user IDs
       const payload = utterances
         .filter((u) => u.speaker_label && mapping[u.speaker_label])
         .map((u) => ({
@@ -323,12 +323,12 @@ const TranscriptMapping = () => {
 
       await confirmSpeakersAPI(id, payload);
       message.success(
-        "Xác nhận người nói thành công! AI đang tiến hành phân tích...",
+        "Speakers confirmed successfully! AI analysis is starting...",
       );
       navigate(`/meetings/${id}/review-ai`);
     } catch (error) {
-      console.error("Lỗi khi xác nhận người nói:", error);
-      message.error("Lỗi xác nhận người nói");
+      console.error("Error confirming speakers:", error);
+      message.error("Error confirming speakers");
     } finally {
       setIsSubmitting(false);
     }
@@ -370,8 +370,8 @@ const TranscriptMapping = () => {
                 <Badge status={isTranscribing ? "processing" : "success"} />
                 <span className="mr-2">
                   {isTranscribing
-                    ? "Đang phân tích & phân tách giọng..."
-                    : "Hoàn tất phân tách giọng nói"}
+                    ? "Analyzing and separating speakers..."
+                    : "Speaker separation completed"}
                 </span>
                 {!isTranscribing && (
                   <>
@@ -379,7 +379,7 @@ const TranscriptMapping = () => {
                     <Space>
                       <ClockCircleOutlined />
                       <span>
-                        Thời lượng:{" "}
+                        Duration:{" "}
                         <strong className="font-bold text-slate-700">
                           {formatTime(duration)}
                         </strong>
@@ -389,7 +389,7 @@ const TranscriptMapping = () => {
                     <Space>
                       <UserOutlined />
                       <span>
-                        Số người nói:{" "}
+                        Speakers:{" "}
                         <strong className="font-bold text-slate-700">
                           {Object.keys(mapping).length}
                         </strong>
@@ -410,7 +410,7 @@ const TranscriptMapping = () => {
               className="!bg-primary border-none px-6 h-10 font-bold rounded-xl shadow-lg shadow-indigo-100 disabled:bg-slate-100"
               onClick={handleConfirmAndContinue}
             >
-              Tiếp tục
+              Continue
             </Button>
           </Space>
         </div>
@@ -581,7 +581,7 @@ const TranscriptMapping = () => {
                                   onClick={() => handleSaveUtterance(item.id)}
                                   className="bg-indigo-600 hover:bg-indigo-700 border-none rounded-lg"
                                 >
-                                  Lưu
+                                  Save
                                 </Button>
                                 <Button
                                   size="small"
@@ -589,7 +589,7 @@ const TranscriptMapping = () => {
                                   onClick={handleCancelEditUtterance}
                                   className="rounded-lg"
                                 >
-                                  Hủy
+                                  Cancel
                                 </Button>
                               </Space>
                             </div>
@@ -640,12 +640,12 @@ const TranscriptMapping = () => {
                                 {item.is_edited && (
                                   <div className="flex justify-end mt-2">
                                     <div className="text-[10px] text-amber-600 font-bold flex items-center gap-1.5 bg-amber-50 border border-amber-100 rounded-lg px-2.5 py-0.5 w-fit uppercase tracking-wider">
-                                      <span>Đã chỉnh sửa</span>
+                                      <span>Edited</span>
                                     </div>
                                   </div>
                                 )}
                               </div>
-                              <Tooltip title="Chỉnh sửa câu thoại này">
+                              <Tooltip title="Edit this utterance">
                                 <Button
                                   type="text"
                                   size="small"
@@ -674,11 +674,11 @@ const TranscriptMapping = () => {
             <div className="sticky top-28">
               <div className="mb-6">
                 <Title level={5} style={{ margin: 0, fontWeight: 700 }}>
-                  Gán nhãn giọng nói
+                  Assign Speaker Labels
                 </Title>
                 <Text type="secondary" className="text-xs font-medium">
-                  Xác định danh tính người nói để tăng độ chính xác phân tích
-                  của AI.
+                  Identify speakers to improve AI analysis accuracy
+                  .
                 </Text>
               </div>
 
@@ -704,7 +704,7 @@ const TranscriptMapping = () => {
                             <Text strong className="text-slate-800">
                               {isIdentified
                                 ? getSpeakerName(sId)
-                                : `Giọng nói ${sId.replace("Speaker_", "").replace("S", "")}`}
+                                : `Speaker ${sId.replace("Speaker_", "").replace("S", "")}`}
                             </Text>
                             <div className="text-[10px] text-slate-400 font-bold uppercase">
                               Confidence: {confScore}%
@@ -717,24 +717,24 @@ const TranscriptMapping = () => {
                             icon={<CheckCircleFilled />}
                             className="rounded-full border-none m-0"
                           >
-                            XÁC NHẬN
+                            CONFIRMED
                           </Tag>
                         ) : (
                           <Tag
                             color="orange"
                             className="rounded-full border-none m-0"
                           >
-                            CẦN XÁC NHẬN
+                            CẦN CONFIRMED
                           </Tag>
                         )}
                       </div>
 
                       <div className="mb-4">
                         <Text className="text-[11px] text-slate-400 uppercase font-bold block mb-2">
-                          Đây là ai?
+                          Who is this?
                         </Text>
                         <Select
-                          placeholder="Chọn người tham gia..."
+                          placeholder="Select a participant..."
                           className="w-full custom-select-premium"
                           value={mapping[sId]}
                           onChange={(val) => handleMapSpeaker(sId, val)}
@@ -800,7 +800,7 @@ const TranscriptMapping = () => {
               className="!bg-primary border-none rounded-xl font-bold px-10 h-12 shadow-lg shadow-indigo-100 flex items-center gap-2"
               onClick={handleConfirmAndContinue}
             >
-              Tiếp tục → Xem kết quả AI
+              Continue &gt; View AI Results
             </Button>
           </div>
         </div>

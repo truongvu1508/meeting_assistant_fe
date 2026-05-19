@@ -223,7 +223,7 @@ const Register = () => {
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
-    fullName: "", // ← đổi từ companyName
+    fullName: "", // renamed from companyName
     email: "",
     password: "",
     confirmPassword: "",
@@ -266,7 +266,7 @@ const Register = () => {
       message.success("Registration successful!");
       navigate("/login");
     } catch (err) {
-      // Xử lý lỗi trả về từ server
+      // Handle errors returned from the server
       const message =
         err?.response?.data?.message ||
         "Registration failed. Please try again.";

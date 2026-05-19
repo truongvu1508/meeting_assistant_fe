@@ -82,7 +82,7 @@ const TrelloBoardList = ({ boards, loading, onRefresh }) => {
                 target="_blank"
                 rel="noreferrer"
                 className="text-[#1f108e] hover:text-[#3730a3] flex-shrink-0 ml-2"
-                title="Mở trong Trello"
+                title="Open in Trello"
               >
                 <LinkOutlined style={{ fontSize: 11 }} />
               </a>
@@ -103,7 +103,7 @@ const TrelloSetupCard = ({ data, onChange, companyId }) => {
 
   const isConnected = data.connected.includes('trello');
 
-  // Fetch boards khi đã connected
+  // Fetch boards after connection
   const fetchBoards = async () => {
     if (!companyId) return;
     setBoardsLoading(true);
@@ -118,7 +118,7 @@ const TrelloSetupCard = ({ data, onChange, companyId }) => {
     }
   };
 
-  // Load boards ngay khi component mount nếu đã connected
+  // Load boards on mount when already connected
   useEffect(() => {
     if (isConnected) {
       fetchBoards();
@@ -135,34 +135,34 @@ const TrelloSetupCard = ({ data, onChange, companyId }) => {
 
   const handleAuth = async () => {
     if (!data.trelloApiKey?.trim()) {
-      setError('Vui lòng nhập Trello API Key.');
+      setError('Please enter your Trello API key.');
       return;
     }
 
     setLoading(true);
     setError('');
     try {
-      // 1. Lưu API key
+      // 1. Save API key
       await updateCompanyTrelloKey(
         companyId,
         data.trelloApiKey.trim(),
         data.trelloWorkspaceId.trim(),
       );
 
-      // 2. Lấy auth URL
+      // 2. Get auth URL
       const res = await getTrelloAuthURL(companyId);
 
-      // 3. Mở popup OAuth
+      // 3. Open OAuth popup
       const popup = window.open(res.auth_url, 'trello_auth', 'width=600,height=700');
 
-      // 4. Detect popup đóng → mark connected + fetch boards
+      // 4. Detect popup close, mark connected, and fetch boards
       const timer = setInterval(async () => {
         if (popup?.closed) {
           clearInterval(timer);
           onChange('connected', [...data.connected, 'trello']);
 
-          // Fetch boards — TrelloCallback đã sync rồi, lấy luôn
-          // Thêm delay nhỏ phòng trường hợp DB chưa commit kịp
+          // Fetch boards — TrelloCallback already synced, so fetch immediately
+          // Add a short delay in case the DB commit has not finished
           await new Promise((r) => setTimeout(r, 800));
           setBoardsLoading(true);
           try {
@@ -180,7 +180,7 @@ const TrelloSetupCard = ({ data, onChange, companyId }) => {
       }, 500);
     } catch (e) {
       setError(
-        e?.response?.data?.detail || 'Không thể kết nối Trello. Vui lòng thử lại.',
+        e?.response?.data?.detail || 'Unable to connect Trello. Please try again.',
       );
       setLoading(false);
     }
@@ -221,7 +221,7 @@ const TrelloSetupCard = ({ data, onChange, companyId }) => {
         )}
       </div>
 
-      {/* Form — chỉ hiện khi chưa connect */}
+      {/* Form, only shown before connection */}
       {!isConnected && (
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5 text-[12px] text-[#464553] bg-[#f5f4fb] rounded-lg px-3 py-2.5">
@@ -341,7 +341,7 @@ const GoogleCalendarCard = ({ data, onChange, companyId }) => {
       }
     } catch (e) {
       setCalendars([]);
-      setError(e?.detail || e?.response?.data?.detail || 'Không thể tải danh sách calendar.');
+      setError(e?.detail || e?.response?.data?.detail || 'Unable to load the calendar list.');
       return false;
     } finally {
       setCalendarsLoading(false);
@@ -363,7 +363,7 @@ const GoogleCalendarCard = ({ data, onChange, companyId }) => {
 
   const handleAuth = async () => {
     if (!companyId) {
-      setError('Không tìm thấy company.');
+      setError('Company not found.');
       return;
     }
 
@@ -373,7 +373,7 @@ const GoogleCalendarCard = ({ data, onChange, companyId }) => {
       const res = await getGoogleAuthURL(companyId);
       const popup = window.open(res.auth_url, 'google_calendar_auth', 'width=600,height=720');
       if (!popup) {
-        setError('Trình duyệt đã chặn popup. Vui lòng cho phép popup rồi thử lại.');
+        setError('The browser blocked the popup. Please allow popups and try again.');
         setLoading(false);
         return;
       }
@@ -395,7 +395,7 @@ const GoogleCalendarCard = ({ data, onChange, companyId }) => {
         }
       }, 500);
     } catch (e) {
-      setError(e?.detail || e?.response?.data?.detail || 'Không thể kết nối Google Calendar.');
+      setError(e?.detail || e?.response?.data?.detail || 'Unable to connect Google Calendar.');
       setLoading(false);
     }
   };
@@ -406,7 +406,7 @@ const GoogleCalendarCard = ({ data, onChange, companyId }) => {
     try {
       await updateGoogleCalendarAPI(companyId, calendarId);
     } catch (e) {
-      setError(e?.detail || e?.response?.data?.detail || 'Không thể lưu calendar đã chọn.');
+      setError(e?.detail || e?.response?.data?.detail || 'Unable to save the selected calendar.');
     }
   };
 

@@ -159,12 +159,12 @@ const Login = () => {
     setError("");
 
     if (!email.trim()) {
-      setError("Vui lòng nhập email.");
+      setError("Please enter your email.");
       return;
     }
 
     if (!password) {
-      setError("Vui lòng nhập mật khẩu.");
+      setError("Please enter your password.");
       return;
     }
 
@@ -173,7 +173,7 @@ const Login = () => {
     try {
       const data = await loginAPI(email.trim(), password);
 
-      // lưu token
+      // store token
       if (remember) {
         localStorage.setItem("access_token", data.access_token);
       } else {
@@ -183,7 +183,7 @@ const Login = () => {
       console.log(data);
       
 
-      // lưu redux
+      // store in Redux
       dispatch(
         loginSuccess({
           user: data.user,
@@ -195,7 +195,7 @@ const Login = () => {
         const company = await getCompanyByOwnerAPI(data.user.id);
         if (company) dispatch(setCompanyID(company.id));
       } catch (e) {
-        // 404 = chưa có company → bình thường, không cần xử lý
+        // 404 means no company yet, which is expected and needs no handling
       }
 
       navigate(data.user.is_onboarded ? "/" : "/onboarding");
@@ -203,7 +203,7 @@ const Login = () => {
       console.error(err);
 
       setError(
-        err?.response?.data?.detail || err?.message || "Đăng nhập thất bại",
+        err?.response?.data?.detail || err?.message || "Login failed",
       );
     } finally {
       setLoading(false);

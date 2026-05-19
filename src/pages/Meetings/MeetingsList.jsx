@@ -126,7 +126,7 @@ const MeetingsList = () => {
           }
         } catch (error) {
           console.error("Failed to fetch meetings:", error);
-          message.error("Không thể tải danh sách cuộc họp.");
+          message.error("Unable to load the meeting list.");
         } finally {
           setLoading(false);
         }
@@ -152,13 +152,13 @@ const MeetingsList = () => {
     const s = (status || "").toUpperCase();
     switch (s) {
       case "COMPLETED":
-        return { tagColor: "success", text: "Hoàn thành" };
+        return { tagColor: "success", text: "Completed" };
       case "PROCESSING":
       case "UPLOADED":
       case "TRANSCRIBING":
-        return { tagColor: "processing", text: "Đang xử lý" };
+        return { tagColor: "processing", text: "Processing" };
       case "FAILED":
-        return { tagColor: "error", text: "Thất bại" };
+        return { tagColor: "error", text: "Failed" };
       default:
         return { tagColor: "default", text: "Draft" };
     }
@@ -221,7 +221,7 @@ const MeetingsList = () => {
       ),
     },
     {
-      title: "CUỘC HỌP",
+      title: "MEETING",
       dataIndex: "title",
       key: "meeting",
       width: "25%",
@@ -237,7 +237,7 @@ const MeetingsList = () => {
       ),
     },
     {
-      title: "THỜI GIAN",
+      title: "TIME",
       key: "schedule",
       width: "20%",
       sorter: (a, b) => {
@@ -254,7 +254,7 @@ const MeetingsList = () => {
       ),
     },
     {
-      title: "TRẠNG THÁI",
+      title: "STATUS",
       dataIndex: "status",
       key: "status",
       width: "15%",
@@ -273,7 +273,7 @@ const MeetingsList = () => {
       },
     },
     {
-      title: "THÀNH VIÊN THAM GIA",
+      title: "PARTICIPANTS",
       dataIndex: "participants",
       key: "participants",
       width: "15%",
@@ -305,14 +305,14 @@ const MeetingsList = () => {
       },
     },
     {
-      title: "HÀNH ĐỘNG",
+      title: "ACTIONS",
       key: "actions",
       align: "center",
       width: "20%",
       render: (_, record) => (
         <Space size={4} onClick={(e) => e.stopPropagation()} style={{ width: '100%', justifyContent: 'center' }}>
           {record.status === "FAILED" ? (
-            <Tooltip title="Thử lại">
+            <Tooltip title="Retry">
               <Button
                 type="text"
                 size="small"
@@ -321,7 +321,7 @@ const MeetingsList = () => {
               />
             </Tooltip>
           ) : (
-            <Tooltip title="Chi tiết cuộc họp">
+            <Tooltip title="Meeting details">
               <Button
                 type="text"
                 size="small"
@@ -349,10 +349,10 @@ const MeetingsList = () => {
       >
         <div>
           <Title level={2} style={{ margin: 0, color: "#0b1c30" }}>
-            Danh sách cuộc họp
+            Meeting List
           </Title>
           <Text type="secondary">
-            Quản lý và xem lại thông tin chi tiết các cuộc họp của doanh nghiệp.
+            Manage and review detailed information about company meetings.
           </Text>
         </div>
         <Button
@@ -368,32 +368,32 @@ const MeetingsList = () => {
             height: 44,
           }}
         >
-          Tạo cuộc họp mới
+          Create New Meeting
         </Button>
       </div>
 
       {/* Stats */}
       <div style={{ display: "flex", gap: 16, marginBottom: 24 }}>
         <StatCard
-          title="Tổng cuộc họp"
+          title="Total Meetings"
           value={totalCount}
           icon={<CalendarOutlined />}
           color="#1f108e"
         />
         <StatCard
-          title="Đã hoàn thành"
+          title="Completed"
           value={completedCount}
           icon={<CheckCircleFilled />}
           color="#16a34a"
         />
         <StatCard
-          title="Đang xử lý"
+          title="Processing"
           value={processingCount}
           icon={<ClockCircleOutlined />}
           color="#0052CC"
         />
         <StatCard
-          title="Phân tích lỗi"
+          title="Analysis Errors"
           value={failedCount}
           icon={<WarningFilled />}
           color="#d97706"
@@ -418,7 +418,7 @@ const MeetingsList = () => {
         >
           <Space wrap>
             <Input
-              placeholder="Tìm kiếm cuộc họp..."
+              placeholder="Search meetings..."
               prefix={<SearchOutlined style={{ color: "#aaa7b8" }} />}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -428,13 +428,13 @@ const MeetingsList = () => {
             <RangePicker
               value={dateRange}
               onChange={setDateRange}
-              placeholder={["Từ ngày", "Đến ngày"]}
+              placeholder={["From date", "To date"]}
               style={{ borderRadius: 8 }}
             />
           </Space>
-          <Tooltip title="Xuất danh sách">
+          <Tooltip title="Export list">
             <Button icon={<DownloadOutlined />} style={{ borderRadius: 8 }}>
-              Xuất
+              Export
             </Button>
           </Tooltip>
         </div>
@@ -442,10 +442,10 @@ const MeetingsList = () => {
         {/* Tabs */}
         <div style={{ padding: "12px 20px 0", display: "flex", gap: 8 }}>
           {[
-            { key: "all", label: "Tất cả" },
-            { key: "completed", label: "Đã hoàn thành" },
-            { key: "processing", label: "Đang xử lý" },
-            { key: "failed", label: "Lỗi" },
+            { key: "all", label: "All" },
+            { key: "completed", label: "Completed" },
+            { key: "processing", label: "Processing" },
+            { key: "failed", label: "Error" },
           ].map(({ key, label }) => (
             <button
               key={key}
@@ -475,7 +475,7 @@ const MeetingsList = () => {
           loading={loading}
           style={{ padding: "8px 0" }}
           locale={{
-            emptyText: <Empty description="Không tìm thấy cuộc họp nào" />,
+            emptyText: <Empty description="No meetings found" />,
           }}
           pagination={{
             current: page,
